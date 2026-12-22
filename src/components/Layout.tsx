@@ -1,0 +1,168 @@
+import React, { useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { Menu, Smartphone, X } from 'lucide-react';
+
+export const APP_URL = 'https://we-trail-app.vercel.app';
+
+export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
+
+  const navLinks = [
+    { to: '/', label: 'דף הבית' },
+    { to: '/about/', label: 'אודות' },
+    { to: '/calendar/', label: 'לוח אירועים' },
+    { to: '/articles/', label: 'מאמרים ומחנות' },
+    { to: '/studio', label: 'ספריית אילן לשכפול' },
+    { to: '/2tzur-kesher/', label: 'צור קשר' },
+  ];
+
+  return (
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <header className="wts-header">
+        <div className="wts-header-inner">
+          <Link to="/" style={{ direction: 'ltr', display: 'inline-flex', alignItems: 'center' }}>
+            <img
+              src="/icons/wetrail-logo.png"
+              alt="WeTrail"
+              style={{ height: 42, width: 'auto', display: 'block' }}
+            />
+          </Link>
+
+          <nav className={`wts-nav ${menuOpen ? 'open' : ''}`} aria-label="תפריט ראשי">
+            {navLinks.map((n) => (
+              <Link
+                key={n.to}
+                to={n.to}
+                className={pathname === n.to ? 'active' : ''}
+                onClick={() => setMenuOpen(false)}
+              >
+                {n.label}
+              </Link>
+            ))}
+            {menuOpen ? (
+              <div style={{ display: 'flex', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
+                <Link to="/2joinus/" className="wts-btn" onClick={() => setMenuOpen(false)}>
+                  להצטרפות למועדון
+                </Link>
+                <a
+                  href={APP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="wts-btn wts-btn--outline"
+                >
+                  <Smartphone size={15} /> כניסה ל-WeTrailApp
+                </a>
+              </div>
+            ) : null}
+          </nav>
+
+          <div className="wts-header-actions">
+            <Link to="/2joinus/" className="wts-btn">
+              להצטרפות למועדון
+            </Link>
+            <a
+              href={APP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="wts-btn wts-btn--outline"
+            >
+              <Smartphone size={15} /> כניסה לאפליקציה
+            </a>
+          </div>
+
+          <button
+            type="button"
+            className="wts-mobile-toggle"
+            aria-label="תפריט"
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            {menuOpen ? <X size={22} /> : <Menu size={22} />}
+          </button>
+        </div>
+      </header>
+
+      <main style={{ flex: 1 }}>{children}</main>
+
+      <footer className="wts-footer">
+        <div className="wts-container">
+          <div className="wts-footer-grid">
+            <div>
+              <div style={{ direction: 'ltr', display: 'inline-block', marginBottom: 14 }}>
+                <img
+                  src="/icons/wetrail-logo.png"
+                  alt="WeTrail"
+                  style={{ height: 46, width: 'auto', display: 'block' }}
+                />
+              </div>
+              <h2 style={{ margin: '0 0 8px', fontSize: 28, fontWeight: 900 }}>
+                מתלבטים? רוצים לשמוע עלינו עוד? זה הרגע ליצור עימנו קשר
+              </h2>
+              <p style={{ color: '#d6d2ec', margin: '0 0 20px', fontSize: 16 }}>
+                צוות המאמנים שלנו זמין לענות על כל השאלות שלכם — ריצות שטח, הליכה ספורטיבית Fast
+                Trekking, שישיטרייל ומחנות אימונים בארץ ובעולם.
+              </p>
+              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                <Link to="/2tzur-kesher/" className="wts-btn">
+                  צרו קשר
+                </Link>
+                <a
+                  href={APP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="wts-btn wts-btn--outline"
+                >
+                  <Smartphone size={16} /> כניסת מנויים לאפליקציה
+                </a>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 14 }}>
+              <div style={{ fontWeight: 800, color: '#e27056', fontSize: 15 }}>קישורים מהירים</div>
+              <Link to="/calendar/">לוח אירועים ושישיטרייל</Link>
+              <Link to="/wetrail-2026-27-season-events/">אירועי עונת 2026/27</Link>
+              <Link to="/articles/">מאמרים, טיפים ומחנות</Link>
+              <Link to="/שאלות-נפוצות-ריצת-שטח-והרים/">שאלות נפוצות · ריצת שטח והרים</Link>
+              <Link to="/מדיניות-פרטיות/">מדיניות פרטיות</Link>
+              <div style={{ display: 'flex', gap: 14, marginTop: 10, color: '#d6d2ec' }}>
+                <a href="https://www.instagram.com/wetrail.club/?hl=en" target="_blank" rel="noreferrer">
+                  Instagram
+                </a>
+                <a href="https://www.facebook.com/wetrail.club/" target="_blank" rel="noreferrer">
+                  Facebook
+                </a>
+                <a
+                  href="https://www.youtube.com/channel/UCUGfJIWBewxEI9obGFvSjTQ"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  YouTube
+                </a>
+                <a href="https://www.linkedin.com/company/wetrailclub/" target="_blank" rel="noreferrer">
+                  LinkedIn
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div
+            style={{
+              marginTop: 34,
+              paddingTop: 18,
+              borderTop: '1px solid rgba(255,255,255,0.12)',
+              fontSize: 13,
+              color: '#b7b2d4',
+              display: 'flex',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 10,
+            }}
+          >
+            <span>© {new Date().getFullYear()} WeTrail · Run. Hike. Train</span>
+            <span>אתר ביניים מהיר על Vercel · מסונכרן עם WeTrailApp</span>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+};

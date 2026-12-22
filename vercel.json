@@ -1,0 +1,11 @@
+{
+  "redirects": [
+    { "source": "/health-wetrail/:path*", "destination": "https://we-trail-app.vercel.app/", "permanent": true },
+    { "source": "/member-health/:path*", "destination": "https://we-trail-app.vercel.app/", "permanent": true },
+    { "source": "/event-health-decleration/:path*", "destination": "https://we-trail-app.vercel.app/", "permanent": true },
+    { "source": "/user/:path*", "destination": "https://we-trail-app.vercel.app/", "permanent": true }
+  ],
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
