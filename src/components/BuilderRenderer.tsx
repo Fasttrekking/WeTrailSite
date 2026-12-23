@@ -5,6 +5,12 @@ import { AnimatedHeading } from './AnimatedHeading';
 import { EventRegistrationForm } from './EventRegistrationForm';
 import { HeroVideoLayer, hasSupportedHeroVideo } from './HeroVideoLayer';
 
+function buildCustomGridTemplate(columns: number, widths?: number[]): string | undefined {
+  if (columns <= 1 || !widths || widths.length !== columns) return undefined;
+  const clean = widths.map((w) => Math.max(10, Number(w) || Math.round(100 / columns)));
+  return clean.map((w) => `minmax(0, ${w}fr)`).join(' ');
+}
+
 function hexToRgba(color: string, opacity?: number): string {
   const alpha = opacity === undefined ? 1 : Math.min(1, Math.max(0, opacity));
   if (alpha >= 0.999) return color;
@@ -430,11 +436,13 @@ const ElementRenderer: React.FC<{ el: BuilderElement }> = ({ el }) => {
       );
     }
 
-    case 'inner_section':
+    case 'inner_section': {
+      const customTpl = buildCustomGridTemplate(el.columns, el.columnWidthsPct);
       return (
         <div
-          className={`wts-grid-cols-${el.columns}`}
+          className={customTpl ? 'wts-custom-grid' : `wts-grid-cols-${el.columns}`}
           style={{
+            ...(customTpl ? ({ '--wts-custom-cols': customTpl } as React.CSSProperties) : {}),
             background: hexToRgba(el.backgroundColor, el.backgroundOpacity),
             border: el.borderColor ? `1.5px solid ${el.borderColor}` : undefined,
             borderRadius: `${el.borderRadiusPx}px`,
@@ -450,6 +458,7 @@ const ElementRenderer: React.FC<{ el: BuilderElement }> = ({ el }) => {
           ))}
         </div>
       );
+    }
   }
 };
 
@@ -500,44 +509,55 @@ export const BuilderRenderer: React.FC<{
               }}
             >
               {sec.columns > 1 ? (
-                <div
-                  className={`wts-grid-cols-${sec.columns}`}
-                  style={{ gap: `${sec.gapPx}px`, alignItems: 'start' }}
-                >
-                  {Array.from({ length: sec.columns }, (_, colIdx) => {
-                    const colEls = sec.elements.filter((el, elIdx) => {
-                      const assigned =
-                        el.columnIndex !== undefined
-                          ? Math.min(el.columnIndex, sec.columns - 1)
-                          : elIdx % sec.columns;
-                      return assigned === colIdx;
-                    });
-                    const colStyle = sec.columnStyles?.[colIdx];
-                    const hasColBg = Boolean(colStyle?.bgColor && (colStyle?.bgOpacity ?? 1) > 0);
-                    return (
-                      <div
-                        key={`col-${colIdx}`}
-                        style={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: `${sec.gapPx}px`,
-                          width: '100%',
-                          background: hasColBg
-                            ? hexToRgba(colStyle!.bgColor!, colStyle?.bgOpacity)
-                            : undefined,
-                          padding: hasColBg ? `${colStyle?.paddingPx ?? 18}px` : undefined,
-                          borderRadius: hasColBg ? '4px' : undefined,
-                        }}
-                      >
-                        {colEls.map((el) => (
-                          <div key={el.id} style={{ width: '100%' }}>
-                            <ElementRenderer el={el} />
+                (() => {
+                  const customTpl = buildCustomGridTemplate(sec.columns, sec.columnWidthsPct);
+                  return (
+                    <div
+                      className={customTpl ? 'wts-custom-grid' : `wts-grid-cols-${sec.columns}`}
+                      style={{
+                        ...(customTpl
+                          ? ({ '--wts-custom-cols': customTpl } as React.CSSProperties)
+                          : {}),
+                        gap: `${sec.gapPx}px`,
+                        alignItems: 'start',
+                      }}
+                    >
+                      {Array.from({ length: sec.columns }, (_, colIdx) => {
+                        const colEls = sec.elements.filter((el, elIdx) => {
+                          const assigned =
+                            el.columnIndex !== undefined
+                              ? Math.min(el.columnIndex, sec.columns - 1)
+                              : elIdx % sec.columns;
+                          return assigned === colIdx;
+                        });
+                        const colStyle = sec.columnStyles?.[colIdx];
+                        const hasColBg = Boolean(colStyle?.bgColor && (colStyle?.bgOpacity ?? 1) > 0);
+                        return (
+                          <div
+                            key={`col-${colIdx}`}
+                            style={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: `${sec.gapPx}px`,
+                              width: '100%',
+                              background: hasColBg
+                                ? hexToRgba(colStyle!.bgColor!, colStyle?.bgOpacity)
+                                : undefined,
+                              padding: hasColBg ? `${colStyle?.paddingPx ?? 18}px` : undefined,
+                              borderRadius: hasColBg ? '4px' : undefined,
+                            }}
+                          >
+                            {colEls.map((el) => (
+                              <div key={el.id} style={{ width: '100%' }}>
+                                <ElementRenderer el={el} />
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                    );
-                  })}
-                </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()
               ) : (
                 <div
                   style={{

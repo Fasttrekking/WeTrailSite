@@ -1453,7 +1453,15 @@ export const PageBuilderPanel: React.FC<Props> = ({
                 <select
                   className="wts-input"
                   value={inner.columns}
-                  onChange={(e) => onChange({ ...inner, columns: Number(e.target.value) as 1 | 2 | 3 })}
+                  onChange={(e) => {
+                    const nextCols = Number(e.target.value) as 1 | 2 | 3;
+                    onChange({
+                      ...inner,
+                      columns: nextCols,
+                      columnWidthsPct:
+                        nextCols === 2 ? [50, 50] : nextCols === 3 ? [33, 34, 33] : undefined,
+                    });
+                  }}
                 >
                   <option value={1}>עמודה 1</option>
                   <option value={2}>2 עמודות</option>
@@ -1524,6 +1532,97 @@ export const PageBuilderPanel: React.FC<Props> = ({
                 />
               </div>
             </div>
+
+            {/* Inner Section Custom Column Widths */}
+            {inner.columns > 1 ? (
+              <div
+                style={{
+                  padding: '8px 10px',
+                  background: '#f5f2fb',
+                  border: '1px solid var(--wts-border)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
+                {inner.columns === 2 ? (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <strong style={{ fontSize: 12.5, color: '#100836' }}>
+                        חלוקת רוחב עמודות: עמודה 1 ({inner.columnWidthsPct?.[0] ?? 50}%) · עמודה 2 ({inner.columnWidthsPct?.[1] ?? 50}%)
+                      </strong>
+                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                        {[
+                          [50, 50],
+                          [60, 40],
+                          [40, 60],
+                          [70, 30],
+                          [30, 70],
+                        ].map(([a, b]) => (
+                          <button
+                            key={`${a}-${b}`}
+                            type="button"
+                            className="wts-pill"
+                            style={{ fontSize: 11, padding: '2px 7px' }}
+                            onClick={() => onChange({ ...inner, columnWidthsPct: [a, b] })}
+                          >
+                            {a}/{b}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min={15}
+                      max={85}
+                      step={1}
+                      value={inner.columnWidthsPct?.[0] ?? 50}
+                      onChange={(e) => {
+                        const c1 = Number(e.target.value);
+                        onChange({ ...inner, columnWidthsPct: [c1, 100 - c1] });
+                      }}
+                      style={{ width: '100%' }}
+                    />
+                  </>
+                ) : (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <strong style={{ fontSize: 12.5, color: '#100836' }}>רוחב עמודות (%):</strong>
+                    {[0, 1, 2].map((i) => (
+                      <input
+                        key={i}
+                        type="number"
+                        min={10}
+                        max={80}
+                        className="wts-input"
+                        style={{ width: 68, padding: '4px 6px' }}
+                        value={inner.columnWidthsPct?.[i] ?? (i === 1 ? 34 : 33)}
+                        onChange={(e) => {
+                          const base = inner.columnWidthsPct?.length === 3 ? [...inner.columnWidthsPct] : [33, 34, 33];
+                          base[i] = Math.max(10, Math.min(80, Number(e.target.value) || 33));
+                          onChange({ ...inner, columnWidthsPct: base });
+                        }}
+                      />
+                    ))}
+                    {[
+                      [33, 34, 33],
+                      [50, 25, 25],
+                      [25, 50, 25],
+                      [25, 25, 50],
+                    ].map((preset) => (
+                      <button
+                        key={preset.join('-')}
+                        type="button"
+                        className="wts-pill"
+                        style={{ fontSize: 11, padding: '2px 7px' }}
+                        onClick={() => onChange({ ...inner, columnWidthsPct: preset })}
+                      >
+                        {preset.join('/')}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : null}
 
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {ELEMENT_PALETTE.filter((p) => p.type !== 'inner_section').map((p) => (
@@ -2177,9 +2276,14 @@ export const PageBuilderPanel: React.FC<Props> = ({
                   <select
                     className="wts-input"
                     value={sec.columns}
-                    onChange={(e) =>
-                      updateSection(sec.id, { columns: Number(e.target.value) as 1 | 2 | 3 })
-                    }
+                    onChange={(e) => {
+                      const nextCols = Number(e.target.value) as 1 | 2 | 3;
+                      updateSection(sec.id, {
+                        columns: nextCols,
+                        columnWidthsPct:
+                          nextCols === 2 ? [50, 50] : nextCols === 3 ? [33, 34, 33] : undefined,
+                      });
+                    }}
                   >
                     <option value={1}>עמודה 1</option>
                     <option value={2}>2 עמודות</option>
@@ -2217,6 +2321,169 @@ export const PageBuilderPanel: React.FC<Props> = ({
                   />
                 </div>
               </div>
+
+              {/* Custom Column Widths / Space Split Controls (for 2 or 3 columns!) */}
+              {sec.columns > 1 ? (
+                <div
+                  style={{
+                    marginTop: 10,
+                    padding: '10px 12px',
+                    background: '#fdf1ed',
+                    border: '1px solid rgba(226,112,86,0.45)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                  }}
+                >
+                  {sec.columns === 2 ? (
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: 13, color: '#100836' }}>
+                          📐 חלוקת רוחב העמודות: עמודה 1 (ימין) {sec.columnWidthsPct?.[0] ?? 50}% · עמודה 2 (שמאל) {sec.columnWidthsPct?.[1] ?? 50}%
+                        </strong>
+                        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                          {[
+                            [50, 50],
+                            [60, 40],
+                            [40, 60],
+                            [66, 34],
+                            [34, 66],
+                            [75, 25],
+                            [25, 75],
+                          ].map(([a, b]) => {
+                            const active =
+                              (sec.columnWidthsPct?.[0] ?? 50) === a &&
+                              (sec.columnWidthsPct?.[1] ?? 50) === b;
+                            return (
+                              <button
+                                key={`${a}-${b}`}
+                                type="button"
+                                className={`wts-pill ${active ? 'active' : ''}`}
+                                style={{ fontSize: 11.5, padding: '3px 8px' }}
+                                onClick={() => updateSection(sec.id, { columnWidthsPct: [a, b] })}
+                              >
+                                {a}% / {b}%
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      <div className="wts-grid-2" style={{ alignItems: 'center' }}>
+                        <div>
+                          <input
+                            type="range"
+                            min={15}
+                            max={85}
+                            step={1}
+                            value={sec.columnWidthsPct?.[0] ?? 50}
+                            onChange={(e) => {
+                              const c1 = Number(e.target.value);
+                              updateSection(sec.id, { columnWidthsPct: [c1, 100 - c1] });
+                            }}
+                            style={{ width: '100%' }}
+                          />
+                          {/* Visual proportion bar */}
+                          <div style={{ display: 'flex', gap: 4, height: 8, marginTop: 4 }}>
+                            <div
+                              style={{
+                                width: `${sec.columnWidthsPct?.[0] ?? 50}%`,
+                                background: '#100836',
+                                borderRadius: 2,
+                              }}
+                            />
+                            <div
+                              style={{
+                                width: `${sec.columnWidthsPct?.[1] ?? 50}%`,
+                                background: '#E27056',
+                                borderRadius: 2,
+                              }}
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="wts-label" style={{ marginTop: 0 }}>
+                            רווח בין העמודות: {sec.gapPx}px
+                          </label>
+                          <input
+                            type="range"
+                            min={0}
+                            max={64}
+                            step={4}
+                            value={sec.gapPx}
+                            onChange={(e) => updateSection(sec.id, { gapPx: Number(e.target.value) })}
+                            style={{ width: '100%' }}
+                          />
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: 13, color: '#100836' }}>
+                          📐 חלוקת רוחב 3 העמודות (באחוזים / יחס):
+                        </strong>
+                        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                          {[
+                            [33, 34, 33],
+                            [50, 25, 25],
+                            [25, 50, 25],
+                            [25, 25, 50],
+                            [40, 30, 30],
+                          ].map((preset) => (
+                            <button
+                              key={preset.join('-')}
+                              type="button"
+                              className="wts-pill"
+                              style={{ fontSize: 11.5, padding: '3px 8px' }}
+                              onClick={() => updateSection(sec.id, { columnWidthsPct: preset })}
+                            >
+                              {preset.join(' / ')}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="wts-grid-4" style={{ alignItems: 'center' }}>
+                        {[0, 1, 2].map((i) => (
+                          <div key={i}>
+                            <label className="wts-label" style={{ marginTop: 0 }}>
+                              עמודה {i + 1} (%)
+                            </label>
+                            <input
+                              type="number"
+                              min={10}
+                              max={80}
+                              className="wts-input"
+                              value={sec.columnWidthsPct?.[i] ?? (i === 1 ? 34 : 33)}
+                              onChange={(e) => {
+                                const base =
+                                  sec.columnWidthsPct?.length === 3
+                                    ? [...sec.columnWidthsPct]
+                                    : [33, 34, 33];
+                                base[i] = Math.max(10, Math.min(80, Number(e.target.value) || 33));
+                                updateSection(sec.id, { columnWidthsPct: base });
+                              }}
+                            />
+                          </div>
+                        ))}
+                        <div>
+                          <label className="wts-label" style={{ marginTop: 0 }}>
+                            רווח בין עמודות: {sec.gapPx}px
+                          </label>
+                          <input
+                            type="range"
+                            min={0}
+                            max={64}
+                            step={4}
+                            value={sec.gapPx}
+                            onChange={(e) => updateSection(sec.id, { gapPx: Number(e.target.value) })}
+                            style={{ width: '100%' }}
+                          />
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ) : null}
 
               {/* Section Background Image (Optional) */}
               <div

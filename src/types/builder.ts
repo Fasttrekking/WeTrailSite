@@ -151,6 +151,7 @@ export interface BuilderInnerSectionElement {
   id: string;
   type: 'inner_section';
   columns: 1 | 2 | 3;
+  columnWidthsPct?: number[]; // e.g. [60, 40] or [25, 50, 25]
   backgroundColor: string;
   backgroundOpacity?: number; // 0..1 (controls color intensity / lightness on white)
   borderColor: string;
@@ -193,6 +194,7 @@ export interface BuilderSection {
   paddingBottomPx: number;
   maxWidth: 'boxed' | 'full';
   columns: 1 | 2 | 3;
+  columnWidthsPct?: number[]; // e.g. [60, 40] or [25, 50, 25]
   columnStyles?: BuilderColumnStyle[];
   gapPx: number;
   borderRadiusPx: number;
