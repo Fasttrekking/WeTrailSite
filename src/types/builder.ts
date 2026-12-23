@@ -20,6 +20,11 @@ export interface BuilderHeadingElement {
   align: TextAlign;
   color: string;
   fontSizePx: number;
+  fontFamily?: string;
+  fontWeight?: 400 | 500 | 700 | 800 | 900;
+  italic?: boolean;
+  underline?: boolean;
+  linkUrl?: string;
   animation: 'default' | HeadingAnimationType;
 }
 
@@ -30,6 +35,9 @@ export interface BuilderTextElement {
   align: TextAlign;
   color: string;
   fontSizePx: number;
+  fontFamily?: string;
+  fontWeight?: 400 | 500 | 700 | 800 | 900;
+  italic?: boolean;
 }
 
 export interface BuilderImageElement {

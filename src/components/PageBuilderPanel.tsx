@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowDown,
@@ -56,6 +56,23 @@ interface Props {
   onClearExternalPageId?: () => void;
 }
 
+const HEBREW_FONT_OPTIONS = [
+  { value: '', label: 'Heebo (ברירת מחדל)' },
+  { value: 'Assistant', label: 'Assistant (אלגנטי)' },
+  { value: 'Rubik', label: 'Rubik (ספורטיבי)' },
+  { value: 'Secular One', label: 'Secular One (כותרת עוצמתית)' },
+  { value: 'Frank Ruhl Libre', label: 'Frank Ruhl Libre (קלאסי)' },
+  { value: 'Varela Round', label: 'Varela Round (רך ועגול)' },
+];
+
+const FONT_WEIGHT_OPTIONS: { value: 400 | 500 | 700 | 800 | 900; label: string }[] = [
+  { value: 400, label: 'רגיל (400)' },
+  { value: 500, label: 'בינוני (500)' },
+  { value: 700, label: 'מודגש · Bold (700)' },
+  { value: 800, label: 'מודגש חזק (800)' },
+  { value: 900, label: 'עבה מאוד (900)' },
+];
+
 const ELEMENT_PALETTE: { type: BuilderElementType; label: string; icon: React.FC<{ size?: number }> }[] = [
   { type: 'heading', label: 'כותרת', icon: Heading },
   { type: 'text', label: 'טקסט', icon: Type },
@@ -112,6 +129,13 @@ export const PageBuilderPanel: React.FC<Props> = ({
   const [newPageTitle, setNewPageTitle] = useState('');
   const [newPageSlug, setNewPageSlug] = useState('');
   const [showNewPageForm, setShowNewPageForm] = useState(false);
+
+  // Inline word-link helper state for Text blocks
+  const textAreaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
+  const [linkHelperElId, setLinkHelperElId] = useState<string | null>(null);
+  const [linkWord, setLinkWord] = useState('');
+  const [linkHref, setLinkHref] = useState('');
+  const [linkSelectionRange, setLinkSelectionRange] = useState<{ start: number; end: number } | null>(null);
 
   React.useEffect(() => {
     if (externalSelectedPageId) {
@@ -335,25 +359,32 @@ export const PageBuilderPanel: React.FC<Props> = ({
               </select>
               <select
                 className="wts-input"
-                value={el.align}
-                onChange={(e) => onChange({ ...el, align: e.target.value as TextAlign })}
+                title="בחירת פונט (גופן)"
+                value={el.fontFamily || ''}
+                onChange={(e) => onChange({ ...el, fontFamily: e.target.value })}
               >
-                <option value="right">יישור לימין</option>
-                <option value="center">יישור למרכז</option>
-                <option value="left">יישור לשמאל</option>
+                {HEBREW_FONT_OPTIONS.map((f) => (
+                  <option key={f.value || 'def'} value={f.value}>
+                    פונט: {f.label}
+                  </option>
+                ))}
               </select>
               <select
                 className="wts-input"
-                value={el.animation}
+                title="עובי / הדגש כתב"
+                value={el.fontWeight ?? 900}
                 onChange={(e) =>
-                  onChange({ ...el, animation: e.target.value as 'default' | HeadingAnimationType })
+                  onChange({
+                    ...el,
+                    fontWeight: Number(e.target.value) as 400 | 500 | 700 | 800 | 900,
+                  })
                 }
               >
-                <option value="default">גלישה (ברירת מחדל)</option>
-                <option value="slide_up">גלישה מלמטה</option>
-                <option value="slide_right">גלישה מהצד</option>
-                <option value="fade">הופעה רכה</option>
-                <option value="none">ללא גלישה</option>
+                {FONT_WEIGHT_OPTIONS.map((w) => (
+                  <option key={w.value} value={w.value}>
+                    הדגש: {w.label}
+                  </option>
+                ))}
               </select>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <input
@@ -374,19 +405,7 @@ export const PageBuilderPanel: React.FC<Props> = ({
                 />
               </div>
             </div>
-          </div>
-        );
-
-      case 'text':
-        return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <textarea
-              className="wts-input"
-              rows={4}
-              value={el.content}
-              onChange={(e) => onChange({ ...el, content: e.target.value })}
-            />
-            <div className="wts-grid-3">
+            <div className="wts-grid-4" style={{ alignItems: 'center' }}>
               <select
                 className="wts-input"
                 value={el.align}
@@ -396,23 +415,236 @@ export const PageBuilderPanel: React.FC<Props> = ({
                 <option value="center">יישור למרכז</option>
                 <option value="left">יישור לשמאל</option>
               </select>
-              <input
-                type="number"
-                min={12}
-                max={32}
+              <select
                 className="wts-input"
-                value={el.fontSizePx}
-                onChange={(e) => onChange({ ...el, fontSizePx: Number(e.target.value) || 16 })}
-              />
+                value={el.animation}
+                onChange={(e) =>
+                  onChange({ ...el, animation: e.target.value as 'default' | HeadingAnimationType })
+                }
+              >
+                <option value="default">גלישה (ברירת מחדל)</option>
+                <option value="slide_up">גלישה מלמטה</option>
+                <option value="slide_right">גלישה מהצד</option>
+                <option value="fade">הופעה רכה</option>
+                <option value="none">ללא גלישה</option>
+              </select>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  type="button"
+                  className={`wts-pill ${el.italic ? 'active' : ''}`}
+                  style={{ fontStyle: 'italic', padding: '5px 10px' }}
+                  onClick={() => onChange({ ...el, italic: !el.italic })}
+                >
+                  I נטוי
+                </button>
+                <button
+                  type="button"
+                  className={`wts-pill ${el.underline ? 'active' : ''}`}
+                  style={{ textDecoration: 'underline', padding: '5px 10px' }}
+                  onClick={() => onChange({ ...el, underline: !el.underline })}
+                >
+                  U קו תחתון
+                </button>
+              </div>
               <input
-                type="color"
-                value={el.color}
-                onChange={(e) => onChange({ ...el, color: e.target.value })}
-                style={{ width: '100%', height: 38, border: 0 }}
+                className="wts-input"
+                dir="ltr"
+                placeholder="קישור על הכותרת (אופציונלי)"
+                value={el.linkUrl || ''}
+                onChange={(e) => onChange({ ...el, linkUrl: e.target.value })}
               />
             </div>
           </div>
         );
+
+      case 'text': {
+        const wrapSelection = (before: string, after: string, fallbackWord: string) => {
+          const ta = textAreaRefs.current[el.id];
+          const start = ta ? ta.selectionStart : el.content.length;
+          const end = ta ? ta.selectionEnd : el.content.length;
+          const selected = el.content.slice(start, end) || fallbackWord;
+          const nextText =
+            el.content.slice(0, start) + before + selected + after + el.content.slice(end);
+          onChange({ ...el, content: nextText });
+        };
+
+        const openWordLinkHelper = () => {
+          const ta = textAreaRefs.current[el.id];
+          const start = ta ? ta.selectionStart : el.content.length;
+          const end = ta ? ta.selectionEnd : el.content.length;
+          const selected = el.content.slice(start, end).trim();
+          setLinkSelectionRange({ start, end });
+          setLinkWord(selected);
+          setLinkHref('');
+          setLinkHelperElId(el.id);
+        };
+
+        const applyWordLink = () => {
+          const w = linkWord.trim();
+          const u = linkHref.trim();
+          if (!w || !u) return;
+          const range = linkSelectionRange || { start: el.content.length, end: el.content.length };
+          const snippet = `[${w}](${u})`;
+          const nextText =
+            el.content.slice(0, range.start) + snippet + el.content.slice(range.end);
+          onChange({ ...el, content: nextText });
+          setLinkHelperElId(null);
+          setLinkWord('');
+          setLinkHref('');
+        };
+
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {/* Rich Formatting Toolbar: Bold word, Underline word, Link on word */}
+            <div
+              style={{
+                display: 'flex',
+                gap: 6,
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                padding: '6px 8px',
+                background: '#f5f2fb',
+                border: '1px solid var(--wts-border)',
+              }}
+            >
+              <span style={{ fontSize: 12, fontWeight: 700, color: '#4b476a' }}>
+                סמני מילה בטקסט ולחצי:
+              </span>
+              <button
+                type="button"
+                className="wts-pill"
+                style={{ fontWeight: 900, padding: '3px 10px', fontSize: 12.5 }}
+                onClick={() => wrapSelection('**', '**', 'מילה מודגשת')}
+                title="הדגשת מילה נבחרת (Bold)"
+              >
+                B הדגש מילה
+              </button>
+              <button
+                type="button"
+                className="wts-pill"
+                style={{ textDecoration: 'underline', padding: '3px 10px', fontSize: 12.5 }}
+                onClick={() => wrapSelection('__', '__', 'טקסט עם קו תחתון')}
+                title="קו תחתון על מילה נבחרת"
+              >
+                U קו תחתון
+              </button>
+              <button
+                type="button"
+                className="wts-pill"
+                style={{ padding: '3px 10px', fontSize: 12.5, color: '#e27056', borderColor: '#e27056' }}
+                onClick={openWordLinkHelper}
+                title="הוספת קישור לחיץ על מילה"
+              >
+                🔗 הוספת קישור על מילה
+              </button>
+            </div>
+
+            {linkHelperElId === el.id ? (
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 6,
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  padding: 10,
+                  background: '#fdf1ed',
+                  border: '1.5px solid #e27056',
+                }}
+              >
+                <input
+                  className="wts-input"
+                  style={{ flex: '1 1 150px' }}
+                  placeholder="המילה שתופיע כקישור (למשל: לחצו כאן)"
+                  value={linkWord}
+                  onChange={(e) => setLinkWord(e.target.value)}
+                />
+                <input
+                  className="wts-input"
+                  dir="ltr"
+                  style={{ flex: '1 1 200px' }}
+                  placeholder="כתובת הקישור (למשל https://... או /about/)"
+                  value={linkHref}
+                  onChange={(e) => setLinkHref(e.target.value)}
+                />
+                <button type="button" className="wts-btn" style={{ padding: '7px 12px', fontSize: 12.5 }} onClick={applyWordLink}>
+                  הוסף קישור
+                </button>
+                <button type="button" className="wts-pill" onClick={() => setLinkHelperElId(null)}>
+                  ביטול
+                </button>
+              </div>
+            ) : null}
+
+            <textarea
+              ref={(node) => {
+                textAreaRefs.current[el.id] = node;
+              }}
+              className="wts-input"
+              rows={4}
+              value={el.content}
+              onChange={(e) => onChange({ ...el, content: e.target.value })}
+            />
+            <div className="wts-grid-4">
+              <select
+                className="wts-input"
+                title="בחירת פונט (גופן)"
+                value={el.fontFamily || ''}
+                onChange={(e) => onChange({ ...el, fontFamily: e.target.value })}
+              >
+                {HEBREW_FONT_OPTIONS.map((f) => (
+                  <option key={f.value || 'def'} value={f.value}>
+                    פונט: {f.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="wts-input"
+                title="עובי / הדגש כתב"
+                value={el.fontWeight ?? 400}
+                onChange={(e) =>
+                  onChange({
+                    ...el,
+                    fontWeight: Number(e.target.value) as 400 | 500 | 700 | 800 | 900,
+                  })
+                }
+              >
+                {FONT_WEIGHT_OPTIONS.map((w) => (
+                  <option key={w.value} value={w.value}>
+                    הדגש: {w.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="wts-input"
+                value={el.align}
+                onChange={(e) => onChange({ ...el, align: e.target.value as TextAlign })}
+              >
+                <option value="right">יישור לימין</option>
+                <option value="center">יישור למרכז</option>
+                <option value="left">יישור לשמאל</option>
+              </select>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <input
+                  type="number"
+                  min={12}
+                  max={36}
+                  className="wts-input"
+                  value={el.fontSizePx}
+                  onChange={(e) => onChange({ ...el, fontSizePx: Number(e.target.value) || 16 })}
+                  title="גודל פונט"
+                />
+                <input
+                  type="color"
+                  value={el.color}
+                  onChange={(e) => onChange({ ...el, color: e.target.value })}
+                  style={{ width: 42, height: 38, border: 0 }}
+                  title="צבע טקסט"
+                />
+              </div>
+            </div>
+          </div>
+        );
+      }
 
       case 'image':
         return (

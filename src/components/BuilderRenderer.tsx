@@ -14,10 +14,67 @@ function getVideoEmbedUrl(raw: string): string | null {
   return null;
 }
 
+/**
+ * Safely renders inline formatting inside Page Builder text blocks:
+ * - [מילה](https://... or /about/) -> clickable link
+ * - **מילה מודגשת** -> <strong>
+ * - __קו תחתון__ -> <u>
+ */
+function renderFormattedText(raw: string): React.ReactNode {
+  const tokenRegex = /\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|__([^_]+)__/g;
+  const parts: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let keyIdx = 0;
+
+  while ((match = tokenRegex.exec(raw)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(raw.slice(lastIndex, match.index));
+    }
+    if (match[1] && match[2]) {
+      const label = match[1];
+      const href = match[2].trim();
+      const isInternal = href.startsWith('/');
+      const linkStyle: React.CSSProperties = {
+        color: '#e27056',
+        textDecoration: 'underline',
+        fontWeight: 700,
+      };
+      parts.push(
+        isInternal ? (
+          <Link key={`lnk-${keyIdx++}`} to={href} style={linkStyle}>
+            {label}
+          </Link>
+        ) : (
+          <a
+            key={`lnk-${keyIdx++}`}
+            href={/^https?:\/\//i.test(href) ? href : `https://${href}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={linkStyle}
+          >
+            {label}
+          </a>
+        )
+      );
+    } else if (match[3]) {
+      parts.push(<strong key={`b-${keyIdx++}`}>{match[3]}</strong>);
+    } else if (match[4]) {
+      parts.push(<u key={`u-${keyIdx++}`}>{match[4]}</u>);
+    }
+    lastIndex = tokenRegex.lastIndex;
+  }
+
+  if (lastIndex < raw.length) {
+    parts.push(raw.slice(lastIndex));
+  }
+  return parts;
+}
+
 const ElementRenderer: React.FC<{ el: BuilderElement }> = ({ el }) => {
   switch (el.type) {
-    case 'heading':
-      return (
+    case 'heading': {
+      const headingNode = (
         <AnimatedHeading
           as={el.tag}
           animationOverride={el.animation === 'default' ? undefined : el.animation}
@@ -25,14 +82,33 @@ const ElementRenderer: React.FC<{ el: BuilderElement }> = ({ el }) => {
             margin: 0,
             textAlign: el.align,
             color: el.color,
+            fontFamily: el.fontFamily ? `'${el.fontFamily}', 'Heebo', sans-serif` : undefined,
             fontSize: `clamp(${Math.max(18, Math.round(el.fontSizePx * 0.72))}px, 3.6vw, ${el.fontSizePx}px)`,
-            fontWeight: 900,
+            fontWeight: el.fontWeight ?? 900,
+            fontStyle: el.italic ? 'italic' : undefined,
+            textDecoration: el.underline ? 'underline' : undefined,
             lineHeight: 1.2,
           }}
         >
           {el.text}
         </AnimatedHeading>
       );
+      if (el.linkUrl?.trim()) {
+        const href = el.linkUrl.trim();
+        return href.startsWith('/') ? (
+          <Link to={href}>{headingNode}</Link>
+        ) : (
+          <a
+            href={/^https?:\/\//i.test(href) ? href : `https://${href}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {headingNode}
+          </a>
+        );
+      }
+      return headingNode;
+    }
 
     case 'text':
       return (
@@ -40,12 +116,15 @@ const ElementRenderer: React.FC<{ el: BuilderElement }> = ({ el }) => {
           style={{
             textAlign: el.align,
             color: el.color,
+            fontFamily: el.fontFamily ? `'${el.fontFamily}', 'Heebo', sans-serif` : undefined,
             fontSize: `${el.fontSizePx}px`,
+            fontWeight: el.fontWeight ?? 400,
+            fontStyle: el.italic ? 'italic' : undefined,
             lineHeight: 1.75,
             whiteSpace: 'pre-wrap',
           }}
         >
-          {el.content}
+          {renderFormattedText(el.content)}
         </div>
       );
 
