@@ -14,7 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import rawIndex from '../data/siteIndex.json';
-import type { InfoBoxItem, LiveAppEvent, SiteIndexItem } from '../types/site';
+import { DEFAULT_SITE_EVENT_TYPES, type InfoBoxItem, type LiveAppEvent, type SiteIndexItem } from '../types/site';
 import { APP_URL } from '../components/Layout';
 import { useSiteConfig } from '../context/SiteConfigContext';
 import { AnimatedHeading } from '../components/AnimatedHeading';
@@ -270,69 +270,97 @@ export const HomePage: React.FC = () => {
       {/* CUSTOM USER-BUILT SECTIONS ADDED TO HOMEPAGE VIA PAGE BUILDER */}
       {customHomeSections.length > 0 ? <BuilderRenderer sections={customHomeSections} /> : null}
 
-      {/* LIVE UPCOMING EVENTS SYNCED FROM WETRAILAPP */}
-      {liveEvents.length > 0 ? (
-        <section className="wts-section wts-section--warm">
-          <div className="wts-container">
-            <div className="wts-section-head">
-              <div>
-                <span className="wts-chip wts-chip--ok" style={{ marginBottom: 6 }}>
-                  מסונכרן חי עם WeTrailApp
-                </span>
-                <AnimatedHeading as="h2">אירועים קרובים להרשמה</AnimatedHeading>
+      {/* LIVE UPCOMING EVENTS FOR THE NEXT 7 DAYS ONLY (SYNCED FROM WETRAILAPP) */}
+      {(() => {
+        const nowMs = Date.now();
+        const weekAheadMs = nowMs + 7 * 24 * 60 * 60 * 1000;
+        const thisWeekEvents = liveEvents.filter((ev) => {
+          const startMs = new Date(ev.starts_at).getTime();
+          const endMs = new Date(ev.ends_at).getTime();
+          return endMs >= nowMs && startMs <= weekAheadMs;
+        });
+        if (thisWeekEvents.length === 0) return null;
+
+        const allTypes = [
+          ...DEFAULT_SITE_EVENT_TYPES,
+          ...(config.customEventTypes || []).filter(
+            (ct) => !DEFAULT_SITE_EVENT_TYPES.some((d) => d.slug === ct.slug)
+          ),
+        ];
+        const getEvLabel = (ev: LiveAppEvent) => {
+          const slug = ev.event_type_slug || (ev.kind === 'premium_event' ? 'other_events' : ev.kind);
+          return allTypes.find((t) => t.slug === slug)?.label || 'אירוע WeTrail';
+        };
+
+        return (
+          <section className="wts-section wts-section--warm">
+            <div className="wts-container">
+              <div className="wts-section-head">
+                <div>
+                  <span className="wts-chip wts-chip--ok" style={{ marginBottom: 6 }}>
+                    מסונכרן חי עם WeTrailApp · 7 הימים הקרובים
+                  </span>
+                  <AnimatedHeading as="h2">אימונים ואירועים בשבוע הקרוב</AnimatedHeading>
+                </div>
+                <Link to="/calendar/" className="wts-btn wts-btn--dark-outline">
+                  לכל לוח האירועים <ArrowLeft size={16} />
+                </Link>
               </div>
-              <Link to="/calendar/" className="wts-btn wts-btn--dark-outline">
-                לכל לוח האירועים <ArrowLeft size={16} />
-              </Link>
-            </div>
-            <div className="wts-grid-3">
-              {liveEvents.slice(0, 6).map((ev) => (
-                <article
-                  key={ev.id}
-                  className="wts-card"
-                  style={{ borderRadius: `${config.recentShishi.cardRadiusPx}px` }}
-                >
-                  {ev.cover_image_url ? (
-                    <img src={ev.cover_image_url} alt={ev.title} className="wts-card-img" />
-                  ) : null}
-                  <div className="wts-card-body">
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <span className="wts-chip wts-chip--navy">
-                        {ev.kind === 'shishitrail' ? 'שישיטרייל' : 'אירוע מיוחד'}
-                      </span>
-                      {ev.grants_shishitrail_count ? (
-                        <span className="wts-chip">
-                          <Gift size={12} /> +{ev.grants_shishitrail_count} שישיטרייל במתנה
+              <div className="wts-grid-3">
+                {thisWeekEvents.map((ev) => (
+                  <article
+                    key={ev.id}
+                    className="wts-card"
+                    style={{ borderRadius: `${config.recentShishi.cardRadiusPx}px` }}
+                  >
+                    {ev.cover_image_url ? (
+                      <img src={ev.cover_image_url} alt={ev.title} className="wts-card-img" />
+                    ) : null}
+                    <div className="wts-card-body">
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <span className="wts-chip wts-chip--navy">
+                          {getEvLabel(ev)}
                         </span>
-                      ) : null}
+                        {ev.grants_shishitrail_count ? (
+                          <span className="wts-chip">
+                            <Gift size={12} /> +{ev.grants_shishitrail_count} שישיטרייל במתנה
+                          </span>
+                        ) : null}
+                      </div>
+                      <h3 className="wts-card-title">{ev.title}</h3>
+                      <div className="wts-card-meta">
+                        {new Date(ev.starts_at).toLocaleDateString('he-IL', {
+                          weekday: 'long',
+                          day: 'numeric',
+                          month: 'long',
+                        })}{' '}
+                        ·{' '}
+                        {new Date(ev.starts_at).toLocaleTimeString('he-IL', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                        {ev.trainer_name ? ` · ${ev.trainer_name}` : ''}
+                      </div>
+                      <p className="wts-card-meta" style={{ flex: 1 }}>
+                        {ev.description?.slice(0, 140)}
+                      </p>
+                      <a
+                        href={ev.landing_url || APP_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="wts-btn"
+                        style={{ width: '100%' }}
+                      >
+                        לפרטים והרשמה
+                      </a>
                     </div>
-                    <h3 className="wts-card-title">{ev.title}</h3>
-                    <div className="wts-card-meta">
-                      {new Date(ev.starts_at).toLocaleDateString('he-IL', {
-                        weekday: 'long',
-                        day: 'numeric',
-                        month: 'long',
-                      })}
-                    </div>
-                    <p className="wts-card-meta" style={{ flex: 1 }}>
-                      {ev.description?.slice(0, 140)}
-                    </p>
-                    <a
-                      href={ev.landing_url || APP_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="wts-btn"
-                      style={{ width: '100%' }}
-                    >
-                      לפרטים והרשמה
-                    </a>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                ))}
+              </div>
             </div>
-          </div>
-        </section>
-      ) : null}
+          </section>
+        );
+      })()}
 
       {/* 3. RECENT POSTS BY CATEGORY/TAG (#7) */}
       <div
