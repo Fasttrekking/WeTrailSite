@@ -34,6 +34,7 @@ import { AnimatedHeading } from '../components/AnimatedHeading';
 import { PageBuilderPanel } from '../components/PageBuilderPanel';
 import { convertSiteDetailToBuilderPage } from '../utils/convertItemToBuilder';
 import { cloneSectionsWithFreshIds, uid } from '../data/builderTemplates';
+import { buildCoachesBuilderPage } from './CoachesPage';
 
 const siteIndex = rawIndex as SiteIndexItem[];
 
@@ -104,11 +105,21 @@ export const IlanStudioPage: React.FC = () => {
   // Contextual "Edit This Page" / "Duplicate This Page" / "Edit Homepage" deep-link handler
   React.useEffect(() => {
     const tabParam = searchParams.get('tab');
+    const homeBuilder = searchParams.get('homeBuilder');
     const editRoute = searchParams.get('edit');
     const dupRoute = searchParams.get('duplicate');
-    const paramKey = `${tabParam || ''}|${editRoute || ''}|${dupRoute || ''}`;
-    if (!paramKey || paramKey === '||' || paramKey === handledParamKey) return;
+    const paramKey = `${tabParam || ''}|${homeBuilder || ''}|${editRoute || ''}|${dupRoute || ''}`;
+    if (!paramKey || paramKey === '|||' || paramKey === handledParamKey) return;
     setHandledParamKey(paramKey);
+
+    if (homeBuilder === '1') {
+      const homePage = config.builderPages.find((p) => p.slug === '__home__');
+      if (homePage) setBuilderJumpPageId(homePage.id);
+      setStudioTab('builder');
+      showToast('נפתח עורך האזורים של דף הבית — לחצי "+ הוספת אזור חדש" או "ייבוא מתבנית"!');
+      setSearchParams({}, { replace: true });
+      return;
+    }
 
     if (tabParam === 'design') {
       setStudioTab('design');
@@ -156,6 +167,21 @@ export const IlanStudioPage: React.FC = () => {
       setBuilderJumpPageId(dupPage.id);
       setStudioTab('builder');
       showToast(`שוכפל "${existingBuilder.title}" לעותק חדש בבונה העמודים!`);
+      setSearchParams({}, { replace: true });
+      return;
+    }
+
+    // 1b. Special built-in /coaches/ page -> convert into editable BuilderPage!
+    if (normTarget === '/coaches') {
+      const converted = buildCoachesBuilderPage(mode);
+      setDraft((prev) => ({ ...prev, builderPages: [...prev.builderPages, converted] }));
+      setBuilderJumpPageId(converted.id);
+      setStudioTab('builder');
+      showToast(
+        mode === 'duplicate'
+          ? 'שוכפל עמוד צוות המאמנים לעותק חדש!'
+          : 'נפתח עמוד צוות המאמנים לעריכה ישירה — עדכני ולחצי שמירה ופרסום!'
+      );
       setSearchParams({}, { replace: true });
       return;
     }
@@ -549,6 +575,42 @@ export const IlanStudioPage: React.FC = () => {
           {/* TAB 1: FULL VISUAL CUSTOMIZER (#1, #2, #3, #6, #7, #8, #9) */}
           {studioTab === 'design' ? (
             <div>
+              {/* Quick shortcut to add any custom Elementor-style section to the Homepage */}
+              <div
+                className="wts-card"
+                style={{
+                  padding: '16px 20px',
+                  marginBottom: 18,
+                  background: '#100836',
+                  color: '#fff',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 14,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 900, fontSize: 16 }}>
+                    רוצה להוסיף אזור חדש לדף הבית (תמונה, טקסט, כותרת, וידאו, טופס, אזור פנימי או תבנית)?
+                  </div>
+                  <div style={{ fontSize: 13, color: '#d6d2ec', marginTop: 2 }}>
+                    למטה עורכים את האזורים הקבועים של דף הבית — וכאן מוסיפים אזורים חדשים עם כל האפשרויות.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="wts-btn"
+                  onClick={() => {
+                    const homePage = draft.builderPages.find((p) => p.slug === '__home__');
+                    if (homePage) setBuilderJumpPageId(homePage.id);
+                    setStudioTab('builder');
+                  }}
+                >
+                  <Plus size={16} /> הוספת אזור חדש לדף הבית (בונה עמודים)
+                </button>
+              </div>
+
               {/* #1 HERO */}
               <div className="wts-card" style={{ padding: 20, marginBottom: 18 }}>
                 <h3 style={{ margin: '0 0 12px', color: '#100836' }}>1. אזור Hero וידאו מלא</h3>

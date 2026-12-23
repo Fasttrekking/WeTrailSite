@@ -7,6 +7,7 @@ import { CalendarPage } from './pages/CalendarPage';
 import { ArticlesPage } from './pages/ArticlesPage';
 import { SearchPage } from './pages/SearchPage';
 import { IlanStudioPage } from './pages/IlanStudioPage';
+import { CoachesPage } from './pages/CoachesPage';
 import { DynamicContentPage } from './pages/DynamicContentPage';
 
 export const App: React.FC = () => {
@@ -24,6 +25,8 @@ export const App: React.FC = () => {
             <Route path="/articles/" element={<ArticlesPage />} />
             <Route path="/search" element={<SearchPage />} />
             <Route path="/search/" element={<SearchPage />} />
+            <Route path="/coaches" element={<CoachesPage />} />
+            <Route path="/coaches/" element={<CoachesPage />} />
             <Route path="/studio" element={<IlanStudioPage />} />
             <Route path="/studio/" element={<IlanStudioPage />} />
             {/* Every single original WordPress page, post, landing page, and /events/:slug */}

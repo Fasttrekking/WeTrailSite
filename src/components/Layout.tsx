@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Copy, Menu, Pencil, Search, Sliders, Smartphone, X } from 'lucide-react';
+import { ChevronDown, Copy, Menu, Pencil, Plus, Search, Sliders, Smartphone, X } from 'lucide-react';
 import { useSiteConfig } from '../context/SiteConfigContext';
 import { hasSupabaseConfig } from '../services/supabase';
 
@@ -39,9 +39,16 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       ? 'עריכת עמוד זה'
       : 'עיצוב וניהול';
 
-  const navLinks = [
+  const navLinks: { to: string; label: string; children?: { to: string; label: string }[] }[] = [
     { to: '/', label: 'דף הבית' },
-    { to: '/about/', label: 'אודות' },
+    {
+      to: '/about/',
+      label: 'אודות',
+      children: [
+        { to: '/about/', label: 'אודות המועדון' },
+        { to: '/coaches/', label: 'צוות המאמנים שלנו' },
+      ],
+    },
     { to: '/calendar/', label: 'לוח אירועים' },
     { to: '/articles/', label: 'מאמרים ומחנות' },
     { to: '/2tzur-kesher/', label: 'צור קשר' },
@@ -67,16 +74,44 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           </Link>
 
           <nav className={`wts-nav ${menuOpen ? 'open' : ''}`} aria-label="תפריט ראשי">
-            {navLinks.map((n) => (
-              <Link
-                key={n.to}
-                to={n.to}
-                className={pathname === n.to ? 'active' : ''}
-                onClick={() => setMenuOpen(false)}
-              >
-                {n.label}
-              </Link>
-            ))}
+            {navLinks.map((n) =>
+              n.children ? (
+                <div key={n.to} className="wts-nav-dropdown">
+                  <Link
+                    to={n.to}
+                    className={
+                      pathname === n.to || n.children.some((c) => pathname === c.to)
+                        ? 'active wts-nav-dropdown-trigger'
+                        : 'wts-nav-dropdown-trigger'
+                    }
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {n.label} <ChevronDown size={14} />
+                  </Link>
+                  <div className="wts-nav-submenu">
+                    {n.children.map((sub) => (
+                      <Link
+                        key={sub.to}
+                        to={sub.to}
+                        className={pathname === sub.to ? 'active' : ''}
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        {sub.label}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <Link
+                  key={n.to}
+                  to={n.to}
+                  className={pathname === n.to ? 'active' : ''}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {n.label}
+                </Link>
+              )
+            )}
 
             {config.search.enabled ? (
               <form className="wts-header-search" onSubmit={handleHeaderSearch}>
@@ -183,6 +218,15 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           >
             <Pencil size={14} /> {editCurrentLabel}
           </Link>
+          {isHome ? (
+            <Link
+              to="/studio?homeBuilder=1"
+              className="wts-btn wts-btn--outline"
+              style={{ padding: '7px 12px', fontSize: 13 }}
+            >
+              <Plus size={14} /> הוספת אזור חדש לדף הבית
+            </Link>
+          ) : null}
           {duplicateCurrentHref ? (
             <Link
               to={duplicateCurrentHref}
@@ -238,6 +282,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 14 }}>
               <div style={{ fontWeight: 800, color: '#e27056', fontSize: 15 }}>קישורים מהירים</div>
+              <Link to="/about/">אודות המועדון</Link>
+              <Link to="/coaches/">צוות המאמנים שלנו</Link>
               <Link to="/calendar/">לוח אירועים ושישיטרייל</Link>
               <Link to="/wetrail-2026-27-season-events/">אירועי עונת 2026/27</Link>
               <Link to="/articles/">מאמרים, טיפים ומחנות</Link>

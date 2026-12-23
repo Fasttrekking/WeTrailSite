@@ -31,16 +31,6 @@ const ICON_MAP: Record<InfoBoxItem['icon'], React.FC<{ size?: number }>> = {
   users: Users,
 };
 
-const COACH_SLUGS = [
-  'ilan-frisch',
-  'ety-frisch',
-  'ayelet-tal',
-  'yoav-koster',
-  'arik-hoffman',
-  'amit-assa',
-  'אברהם-דייטש',
-];
-
 function extractYoutubeId(rawUrl: string): string | null {
   if (!rawUrl) return null;
   const m = rawUrl.match(
@@ -84,10 +74,6 @@ export const HomePage: React.FC = () => {
       (i) => i.postType === 'mec-events' && i.eventSubtype === 'weekly_route' && canViewItem(i)
     )
     .slice(0, config.weeklyRoutes.count);
-
-  const coaches = COACH_SLUGS.map((slug) =>
-    siteIndex.find((i) => i.postType === 'page' && i.slug === slug && canViewItem(i))
-  ).filter((x): x is SiteIndexItem => Boolean(x));
 
   const customHomePage = config.builderPages?.find((p) => p.slug === '__home__');
   const customHomeSections = customHomePage?.sections || [];
@@ -451,40 +437,6 @@ export const HomePage: React.FC = () => {
           </div>
         </div>
       </section>
-
-      {/* 6. COACH TEAM */}
-      {coaches.length > 0 ? (
-        <section className="wts-section" style={{ background: '#FFFFFF' }}>
-          <div className="wts-container">
-            <div className="wts-section-head">
-              <AnimatedHeading as="h2">צוות המאמנים של WeTrail</AnimatedHeading>
-              <Link to="/about/" className="wts-btn wts-btn--dark-outline">
-                עוד על המועדון <ArrowLeft size={16} />
-              </Link>
-            </div>
-            <div className="wts-grid-4">
-              {coaches.map((c) => (
-                <Link key={c.id} to={c.routePath} className="wts-card">
-                  {c.featuredImage ? (
-                    <img
-                      src={c.featuredImage}
-                      alt={c.title}
-                      className="wts-card-img"
-                      style={{ height: 210, objectPosition: 'top' }}
-                    />
-                  ) : null}
-                  <div className="wts-card-body">
-                    <h3 className="wts-card-title">{c.title}</h3>
-                    <span style={{ color: '#e27056', fontWeight: 700, fontSize: 13 }}>
-                      להיכרות עם המאמן/ת ←
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-      ) : null}
     </div>
   );
 };
