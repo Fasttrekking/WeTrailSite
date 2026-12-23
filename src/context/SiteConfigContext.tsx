@@ -69,6 +69,8 @@ export const DEFAULT_SITE_CONFIG: SiteDesignConfig = {
     cardTextColor: '#FFFFFF',
     accentColor: '#E27056',
     cardRadiusPx: 0,
+    showCardBorder: false,
+    showIconBg: false,
     columns: 3,
     items: [
       {

@@ -167,6 +167,8 @@ export interface SiteDesignConfig {
     cardTextColor: string;
     accentColor: string;
     cardRadiusPx: number;
+    showCardBorder?: boolean;
+    showIconBg?: boolean;
     columns: 2 | 3 | 6;
     items: InfoBoxItem[];
   };

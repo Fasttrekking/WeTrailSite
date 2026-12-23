@@ -1424,6 +1424,35 @@ export const IlanStudioPage: React.FC = () => {
                   </div>
                 </div>
 
+                <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginTop: 12 }}>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 13.5, fontWeight: 700, cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draft.infoBoxes.showCardBorder)}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          infoBoxes: { ...p.infoBoxes, showCardBorder: e.target.checked },
+                        }))
+                      }
+                    />
+                    הצג מסגרת סביב הקוביות
+                  </label>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 13.5, fontWeight: 700, cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draft.infoBoxes.showIconBg)}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          infoBoxes: { ...p.infoBoxes, showIconBg: e.target.checked },
+                        }))
+                      }
+                    />
+                    הצג רקע צבעוני מאחורי האייקונים
+                  </label>
+                </div>
+
                 <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {draft.infoBoxes.items.map((box, idx) => (
                     <div

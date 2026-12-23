@@ -218,31 +218,45 @@ export const HomePage: React.FC = () => {
           <div className={`wts-grid-cols-${config.infoBoxes.columns}`}>
             {config.infoBoxes.items.map((item) => {
               const Icon = ICON_MAP[item.icon] || Mountain;
+              const showBorder = Boolean(config.infoBoxes.showCardBorder);
+              const showIconBg = Boolean(config.infoBoxes.showIconBg);
               return (
                 <div
                   key={item.id}
                   style={{
                     background: config.infoBoxes.cardBg,
                     color: config.infoBoxes.cardTextColor,
-                    border: `1.5px solid ${config.infoBoxes.cardBorderColor}`,
+                    border: showBorder
+                      ? `1.5px solid ${config.infoBoxes.cardBorderColor}`
+                      : 'none',
                     borderRadius: `${config.infoBoxes.cardRadiusPx}px`,
                     padding: 24,
                   }}
                 >
                   <div
-                    style={{
-                      width: 46,
-                      height: 46,
-                      borderRadius: `${Math.min(config.infoBoxes.cardRadiusPx, 6)}px`,
-                      background: 'rgba(226,112,86,0.18)',
-                      color: config.infoBoxes.accentColor,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      marginBottom: 14,
-                    }}
+                    style={
+                      showIconBg
+                        ? {
+                            width: 46,
+                            height: 46,
+                            borderRadius: `${Math.min(config.infoBoxes.cardRadiusPx, 6)}px`,
+                            background: 'rgba(226,112,86,0.18)',
+                            color: config.infoBoxes.accentColor,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            marginBottom: 14,
+                          }
+                        : {
+                            color: config.infoBoxes.accentColor,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            marginBottom: 14,
+                          }
+                    }
                   >
-                    <Icon size={24} />
+                    <Icon size={showIconBg ? 24 : 30} />
                   </div>
                   <h3 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 800 }}>{item.title}</h3>
                   <p style={{ margin: 0, fontSize: 15, opacity: 0.88 }}>{item.text}</p>
