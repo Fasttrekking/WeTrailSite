@@ -32,6 +32,7 @@ import { useSiteConfig } from '../context/SiteConfigContext';
 import { hasSupabaseConfig } from '../services/supabase';
 import { AnimatedHeading } from '../components/AnimatedHeading';
 import { PageBuilderPanel } from '../components/PageBuilderPanel';
+import { convertSiteDetailToBuilderPage } from '../utils/convertItemToBuilder';
 
 const siteIndex = rawIndex as SiteIndexItem[];
 
@@ -53,6 +54,7 @@ export const IlanStudioPage: React.FC = () => {
 
   const [draft, setDraft] = useState<SiteDesignConfig>(config);
   const [studioTab, setStudioTab] = useState<StudioTab>('builder');
+  const [builderJumpPageId, setBuilderJumpPageId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -147,6 +149,16 @@ export const IlanStudioPage: React.FC = () => {
     } finally {
       setLoadingId(null);
     }
+  };
+
+  const duplicateArchiveItemToBuilder = async (item: SiteIndexItem) => {
+    const detail = selectedDetail?.id === item.id ? selectedDetail : await loadDetail(item);
+    if (!detail) return;
+    const newPage = convertSiteDetailToBuilderPage(detail, 'duplicate');
+    setDraft((prev) => ({ ...prev, builderPages: [...prev.builderPages, newPage] }));
+    setBuilderJumpPageId(newPage.id);
+    setStudioTab('builder');
+    showToast(`שוכפל "${item.title}" ישירות לבונה העמודים!`);
   };
 
   const copyPlainText = async (item: SiteIndexItem) => {
@@ -435,6 +447,8 @@ export const IlanStudioPage: React.FC = () => {
               onSaveAll={handleSave}
               saving={saving}
               showToast={showToast}
+              externalSelectedPageId={builderJumpPageId}
+              onClearExternalPageId={() => setBuilderJumpPageId(null)}
             />
           ) : null}
 
@@ -1454,9 +1468,18 @@ export const IlanStudioPage: React.FC = () => {
                           className="wts-btn"
                           style={{ padding: '7px 12px', fontSize: 13 }}
                           disabled={loadingId === item.id}
+                          onClick={() => duplicateArchiveItemToBuilder(item)}
+                        >
+                          <Copy size={14} /> שכפל לבונה העמודים
+                        </button>
+                        <button
+                          type="button"
+                          className="wts-btn wts-btn--dark-outline"
+                          style={{ padding: '7px 12px', fontSize: 13 }}
+                          disabled={loadingId === item.id}
                           onClick={() => copyPlainText(item)}
                         >
-                          <Copy size={14} /> העתקת טקסט
+                          העתקת טקסט
                         </button>
                         {item.hasWaze || item.hasAllTrails || item.hasGpx || item.hasUpay ? (
                           <button

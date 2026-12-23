@@ -8,6 +8,7 @@ import {
   Copy,
   Eye,
   FilePlus2,
+  Files,
   FormInput,
   Heading,
   Image as ImageIcon,
@@ -16,10 +17,12 @@ import {
   MousePointerClick,
   Plus,
   Save,
+  Search,
   Trash2,
   Type,
   Video,
 } from 'lucide-react';
+import rawIndex from '../data/siteIndex.json';
 import type {
   BuilderElement,
   BuilderElementType,
@@ -29,14 +32,17 @@ import type {
   BuilderTemplate,
   TextAlign,
 } from '../types/builder';
-import type { HeadingAnimationType, ItemAccessLevel, SiteDesignConfig } from '../types/site';
+import type { HeadingAnimationType, ItemAccessLevel, SiteDesignConfig, SiteDetailItem, SiteIndexItem } from '../types/site';
 import {
   cloneSectionsWithFreshIds,
   createDefaultElement,
   createEmptySection,
   uid,
 } from '../data/builderTemplates';
+import { convertSiteDetailToBuilderPage } from '../utils/convertItemToBuilder';
 import { BuilderRenderer } from './BuilderRenderer';
+
+const siteIndex = rawIndex as SiteIndexItem[];
 
 interface Props {
   draft: SiteDesignConfig;
@@ -44,6 +50,8 @@ interface Props {
   onSaveAll: () => Promise<void>;
   saving: boolean;
   showToast: (msg: string) => void;
+  externalSelectedPageId?: string | null;
+  onClearExternalPageId?: () => void;
 }
 
 const ELEMENT_PALETTE: { type: BuilderElementType; label: string; icon: React.FC<{ size?: number }> }[] = [
@@ -87,17 +95,81 @@ export const PageBuilderPanel: React.FC<Props> = ({
   onSaveAll,
   saving,
   showToast,
+  externalSelectedPageId,
+  onClearExternalPageId,
 }) => {
   const pages = draft.builderPages || [];
   const [activePageId, setActivePageId] = useState<string>(pages[0]?.id || 'bp-home');
   const [showTemplatesDrawer, setShowTemplatesDrawer] = useState(false);
+  const [showExistingPicker, setShowExistingPicker] = useState(false);
+  const [existingSearch, setExistingSearch] = useState('');
+  const [existingType, setExistingType] = useState<'all' | 'post' | 'page' | 'mec-events' | 'e-landing-page'>('all');
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   const [showLivePreview, setShowLivePreview] = useState(true);
   const [expandedElId, setExpandedElId] = useState<string | null>(null);
   const [newPageTitle, setNewPageTitle] = useState('');
   const [newPageSlug, setNewPageSlug] = useState('');
   const [showNewPageForm, setShowNewPageForm] = useState(false);
 
+  React.useEffect(() => {
+    if (externalSelectedPageId) {
+      setActivePageId(externalSelectedPageId);
+      onClearExternalPageId?.();
+    }
+  }, [externalSelectedPageId, onClearExternalPageId]);
+
   const activePage = pages.find((p) => p.id === activePageId) || pages[0];
+
+  const handleDuplicateFromExisting = async (
+    item: SiteIndexItem,
+    mode: 'duplicate' | 'edit_existing'
+  ) => {
+    setDuplicatingId(item.id);
+    try {
+      const res = await fetch(`/content/${item.contentFile}`);
+      const detail = (await res.json()) as SiteDetailItem;
+      const newPage = convertSiteDetailToBuilderPage(detail, mode);
+
+      setDraft((prev) => {
+        // If editing an existing URL that's already in builderPages, switch to it instead of duplicating
+        const existingMatch =
+          mode === 'edit_existing'
+            ? prev.builderPages.find((p) => p.slug === newPage.slug)
+            : undefined;
+        if (existingMatch) {
+          setActivePageId(existingMatch.id);
+          return prev;
+        }
+        setActivePageId(newPage.id);
+        return { ...prev, builderPages: [...prev.builderPages, newPage] };
+      });
+      setShowExistingPicker(false);
+      showToast(
+        mode === 'duplicate'
+          ? `שוכפל "${item.title}" לעריכה! שני כותרת/URL ולחצי שמירה ופרסום.`
+          : `נפתח "${item.title}" לעריכה ישירה בכתובת המקורית שלו!`
+      );
+    } catch {
+      showToast('שגיאה בטעינת תוכן העמוד לשכפול');
+    } finally {
+      setDuplicatingId(null);
+    }
+  };
+
+  const filteredExisting = React.useMemo(() => {
+    const q = existingSearch.trim().toLowerCase();
+    return siteIndex
+      .filter((i) => (existingType === 'all' ? true : i.postType === existingType))
+      .filter((i) => {
+        if (!q) return true;
+        return (
+          i.title.toLowerCase().includes(q) ||
+          i.slug.toLowerCase().includes(q) ||
+          i.summary.toLowerCase().includes(q)
+        );
+      })
+      .slice(0, 60);
+  }, [existingSearch, existingType]);
 
   const updateActivePage = (updater: (page: BuilderPage) => BuilderPage) => {
     if (!activePage) return;
@@ -747,15 +819,28 @@ export const PageBuilderPanel: React.FC<Props> = ({
             </select>
             <button
               type="button"
-              className="wts-btn wts-btn--dark-outline"
-              onClick={() => setShowNewPageForm((v) => !v)}
+              className="wts-btn"
+              onClick={() => {
+                setShowExistingPicker((v) => !v);
+                setShowTemplatesDrawer(false);
+              }}
             >
-              <FilePlus2 size={15} /> עמוד / דף נחיתה חדש
+              <Files size={15} /> שכפול / עריכה מעמוד או פוסט קיים ({siteIndex.length})
             </button>
             <button
               type="button"
               className="wts-btn wts-btn--dark-outline"
-              onClick={() => setShowTemplatesDrawer((v) => !v)}
+              onClick={() => setShowNewPageForm((v) => !v)}
+            >
+              <FilePlus2 size={15} /> עמוד ריק חדש
+            </button>
+            <button
+              type="button"
+              className="wts-btn wts-btn--dark-outline"
+              onClick={() => {
+                setShowTemplatesDrawer((v) => !v);
+                setShowExistingPicker(false);
+              }}
             >
               <LayoutTemplate size={15} /> ייבוא מתבנית שמורה ({draft.savedTemplates.length})
             </button>
@@ -845,8 +930,23 @@ export const PageBuilderPanel: React.FC<Props> = ({
             <input
               className="wts-input"
               style={{ width: 220 }}
+              placeholder="כותרת העמוד"
               value={activePage.title}
               onChange={(e) => updateActivePage((p) => ({ ...p, title: e.target.value }))}
+            />
+            <input
+              className="wts-input"
+              dir="ltr"
+              style={{ width: 200 }}
+              placeholder="url-slug"
+              title="כתובת ה-URL של העמוד"
+              value={activePage.slug}
+              onChange={(e) =>
+                updateActivePage((p) => ({
+                  ...p,
+                  slug: e.target.value.replace(/^\/+|\/+$/g, '').replace(/\s+/g, '-'),
+                }))
+              }
             />
             <select
               className="wts-input"
@@ -874,6 +974,121 @@ export const PageBuilderPanel: React.FC<Props> = ({
           </div>
         ) : null}
       </div>
+
+      {/* EXISTING PAGES / POSTS / EVENTS PICKER (1-Click Duplicate or Edit Existing!) */}
+      {showExistingPicker ? (
+        <div
+          className="wts-card"
+          style={{ padding: 18, marginBottom: 18, borderColor: '#100836', borderWidth: 2 }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <div>
+              <h3 style={{ margin: 0, color: '#100836' }}>
+                📂 כל העמודים, הפוסטים ואירועי העבר שלך ({siteIndex.length}) — לשכפול או עריכה מיידית
+              </h3>
+              <div className="wts-card-meta">
+                בחרי כל פוסט, דף נחיתה או אירוע מהעבר ← לחצי <strong>"שכפל לעריכה"</strong> כדי ליצור
+                עותק חדש עם כל הטקסט והתמונות (כמו שאילן עובד!), או <strong>"ערוך עמוד קיים"</strong> כדי
+                לעדכן את אותה כתובת URL.
+              </div>
+            </div>
+            <button type="button" className="wts-pill" onClick={() => setShowExistingPicker(false)}>
+              סגירה
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
+            <div style={{ position: 'relative', flex: '1 1 260px' }}>
+              <Search size={16} style={{ position: 'absolute', right: 12, top: 12, color: '#4b476a' }} />
+              <input
+                className="wts-input"
+                style={{ paddingRight: 36 }}
+                placeholder="חיפוש מהיר (למשל: שטובאי, רמון, אורן, דולומיטים, אודות)..."
+                value={existingSearch}
+                onChange={(e) => setExistingSearch(e.target.value)}
+              />
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {(
+                [
+                  ['all', `הכול (${siteIndex.length})`],
+                  ['post', `פוסטים ומחנות (${siteIndex.filter((i) => i.postType === 'post').length})`],
+                  ['page', `עמודים (${siteIndex.filter((i) => i.postType === 'page').length})`],
+                  ['mec-events', `אירועים (${siteIndex.filter((i) => i.postType === 'mec-events').length})`],
+                  ['e-landing-page', `דפי נחיתה (${siteIndex.filter((i) => i.postType === 'e-landing-page').length})`],
+                ] as const
+              ).map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={`wts-pill ${existingType === k ? 'active' : ''}`}
+                  style={{ padding: '5px 10px', fontSize: 12.5 }}
+                  onClick={() => setExistingType(k)}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ maxHeight: 420, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {filteredExisting.map((item) => (
+              <div
+                key={item.id}
+                style={{
+                  padding: 12,
+                  border: '1px solid var(--wts-border)',
+                  background: '#fafafa',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 10,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div style={{ flex: '1 1 260px' }}>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 3 }}>
+                    <span className="wts-chip wts-chip--navy">
+                      {item.postType === 'post'
+                        ? 'פוסט / מחנה'
+                        : item.postType === 'mec-events'
+                          ? 'אירוע'
+                          : item.postType === 'e-landing-page'
+                            ? 'דף נחיתה'
+                            : 'עמוד'}
+                    </span>
+                    {item.status !== 'publish' ? <span className="wts-chip">{item.status}</span> : null}
+                  </div>
+                  <strong style={{ color: '#100836', fontSize: 15.5 }}>{item.title}</strong>
+                  <div className="wts-card-meta">
+                    {item.mecStartDate || item.postDate.slice(0, 10)} · <span dir="ltr">{item.routePath}</span>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="wts-btn"
+                    style={{ padding: '7px 12px', fontSize: 12.5 }}
+                    disabled={duplicatingId === item.id}
+                    onClick={() => handleDuplicateFromExisting(item, 'duplicate')}
+                  >
+                    <Copy size={13} /> {duplicatingId === item.id ? 'משכפל...' : 'שכפל לעריכה (עותק חדש)'}
+                  </button>
+                  <button
+                    type="button"
+                    className="wts-btn wts-btn--dark-outline"
+                    style={{ padding: '7px 12px', fontSize: 12.5 }}
+                    disabled={duplicatingId === item.id}
+                    onClick={() => handleDuplicateFromExisting(item, 'edit_existing')}
+                  >
+                    ערוך עמוד קיים
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {/* SAVED TEMPLATES DRAWER (Import / Delete reusable templates) */}
       {showTemplatesDrawer ? (
