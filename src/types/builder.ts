@@ -117,7 +117,7 @@ export interface BuilderInnerSectionElement {
   children: Exclude<BuilderElement, BuilderInnerSectionElement>[];
 }
 
-export type BuilderElement =
+export type BuilderElement = (
   | BuilderHeadingElement
   | BuilderTextElement
   | BuilderImageElement
@@ -125,7 +125,10 @@ export type BuilderElement =
   | BuilderFormElement
   | BuilderSpacerElement
   | BuilderButtonElement
-  | BuilderInnerSectionElement;
+  | BuilderInnerSectionElement
+) & {
+  columnIndex?: 0 | 1 | 2;
+};
 
 export interface BuilderSection {
   id: string;

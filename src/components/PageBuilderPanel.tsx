@@ -1636,135 +1636,376 @@ export const PageBuilderPanel: React.FC<Props> = ({
                 </div>
               </div>
 
-              {/* Elements Inside Section */}
-              <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {sec.elements.map((el, eIdx) => {
-                  const meta = ELEMENT_PALETTE.find((p) => p.type === el.type);
-                  const isOpen = expandedElId === el.id;
-                  return (
-                    <div
-                      key={el.id}
-                      style={{
-                        border: '1px solid var(--wts-border)',
-                        background: isOpen ? '#fdf1ed' : '#fafafa',
-                        padding: 10,
-                      }}
-                    >
+              {/* Elements Inside Section (Single Column OR Visual Side-by-Side 2/3 Columns like Elementor!) */}
+              {sec.columns > 1 ? (
+                <div
+                  className={`wts-grid-cols-${sec.columns}`}
+                  style={{ marginTop: 14, gap: 12, alignItems: 'start' }}
+                >
+                  {Array.from({ length: sec.columns }, (_, colIdx) => {
+                    const colNum = colIdx as 0 | 1 | 2;
+                    const colLabel =
+                      sec.columns === 2
+                        ? colIdx === 0
+                          ? 'עמודה 1 (ימין)'
+                          : 'עמודה 2 (שמאל)'
+                        : colIdx === 0
+                          ? 'עמודה 1 (ימין)'
+                          : colIdx === 1
+                            ? 'עמודה 2 (אמצע)'
+                            : 'עמודה 3 (שמאל)';
+
+                    const colEntries = sec.elements
+                      .map((el, eIdx) => ({ el, eIdx }))
+                      .filter(({ el, eIdx }) => {
+                        const assigned =
+                          el.columnIndex !== undefined
+                            ? Math.min(el.columnIndex, sec.columns - 1)
+                            : eIdx % sec.columns;
+                        return assigned === colIdx;
+                      });
+
+                    return (
                       <div
+                        key={`sec-col-${colIdx}`}
                         style={{
+                          border: '1.5px dashed rgba(16, 8, 54, 0.35)',
+                          background: '#faf8fd',
+                          padding: 12,
                           display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
+                          flexDirection: 'column',
                           gap: 8,
-                          flexWrap: 'wrap',
                         }}
                       >
-                        <button
-                          type="button"
-                          onClick={() => setExpandedElId(isOpen ? null : el.id)}
+                        <div
                           style={{
-                            background: 'none',
-                            border: 0,
-                            fontFamily: 'inherit',
-                            fontWeight: 800,
-                            fontSize: 14,
-                            color: '#100836',
-                            cursor: 'pointer',
-                            textAlign: 'right',
-                            flex: 1,
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            paddingBottom: 6,
+                            borderBottom: '1px solid var(--wts-border)',
                           }}
                         >
-                          {isOpen ? '▼' : '◀'} {meta?.label}:{' '}
-                          <span style={{ fontWeight: 500, color: '#4b476a' }}>
-                            {el.type === 'heading'
-                              ? el.text
-                              : el.type === 'text'
-                                ? el.content.slice(0, 40)
-                                : el.type === 'form'
-                                  ? el.eventName
-                                  : el.type === 'button'
-                                    ? el.label
-                                    : el.type === 'spacer'
-                                      ? `${el.heightPx}px`
-                                      : el.type === 'inner_section'
-                                        ? `${el.columns} עמודות (${el.children.length} אלמנטים)`
-                                        : el.url || 'ללא קישור'}
+                          <strong style={{ fontSize: 13.5, color: '#100836' }}>{colLabel}</strong>
+                          <span className="wts-chip" style={{ fontSize: 11.5 }}>
+                            {colEntries.length} אלמנטים
                           </span>
-                        </button>
-                        <div style={{ display: 'flex', gap: 4 }}>
-                          <button
-                            type="button"
-                            className="wts-pill"
-                            style={{ padding: '3px 7px' }}
-                            onClick={() => moveElementInSection(sec.id, eIdx, -1)}
-                          >
-                            <ArrowUp size={12} />
-                          </button>
-                          <button
-                            type="button"
-                            className="wts-pill"
-                            style={{ padding: '3px 7px' }}
-                            onClick={() => moveElementInSection(sec.id, eIdx, 1)}
-                          >
-                            <ArrowDown size={12} />
-                          </button>
-                          <button
-                            type="button"
-                            className="wts-pill"
-                            style={{ padding: '3px 7px', color: '#b42318' }}
-                            onClick={() => deleteElementInSection(sec.id, el.id)}
-                          >
-                            <Trash2 size={12} />
-                          </button>
+                        </div>
+
+                        {colEntries.length === 0 ? (
+                          <div className="wts-card-meta" style={{ fontSize: 12.5, textAlign: 'center', padding: '10px 4px' }}>
+                            עמודה ריקה — הוסיפי למטה כל אלמנט (תמונה, טקסט, כותרת, וידאו, טופס...)
+                          </div>
+                        ) : null}
+
+                        {colEntries.map(({ el, eIdx }) => {
+                          const meta = ELEMENT_PALETTE.find((p) => p.type === el.type);
+                          const isOpen = expandedElId === el.id;
+                          return (
+                            <div
+                              key={el.id}
+                              style={{
+                                border: '1px solid var(--wts-border)',
+                                background: isOpen ? '#fdf1ed' : '#ffffff',
+                                padding: 10,
+                              }}
+                            >
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  gap: 6,
+                                  flexWrap: 'wrap',
+                                }}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedElId(isOpen ? null : el.id)}
+                                  style={{
+                                    background: 'none',
+                                    border: 0,
+                                    fontFamily: 'inherit',
+                                    fontWeight: 800,
+                                    fontSize: 13.5,
+                                    color: '#100836',
+                                    cursor: 'pointer',
+                                    textAlign: 'right',
+                                    flex: 1,
+                                  }}
+                                >
+                                  {isOpen ? '▼' : '◀'} {meta?.label}:{' '}
+                                  <span style={{ fontWeight: 500, color: '#4b476a' }}>
+                                    {el.type === 'heading'
+                                      ? el.text
+                                      : el.type === 'text'
+                                        ? el.content.slice(0, 32)
+                                        : el.type === 'form'
+                                          ? el.eventName
+                                          : el.type === 'button'
+                                            ? el.label
+                                            : el.type === 'spacer'
+                                              ? `${el.heightPx}px`
+                                              : el.type === 'inner_section'
+                                                ? `${el.columns} עמודות`
+                                                : el.url
+                                                  ? 'מוגדר'
+                                                  : 'ללא קישור'}
+                                  </span>
+                                </button>
+                                <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                                  <select
+                                    title="העבר לעמודה אחרת"
+                                    value={colNum}
+                                    onChange={(e) => {
+                                      const nextCol = Number(e.target.value) as 0 | 1 | 2;
+                                      updateElementInSection(sec.id, el.id, (cur) => ({
+                                        ...cur,
+                                        columnIndex: nextCol,
+                                      }));
+                                    }}
+                                    style={{
+                                      fontSize: 11.5,
+                                      padding: '2px 5px',
+                                      border: '1px solid var(--wts-border)',
+                                      fontFamily: 'inherit',
+                                    }}
+                                  >
+                                    {Array.from({ length: sec.columns }, (_, cOpt) => (
+                                      <option key={cOpt} value={cOpt}>
+                                        עמודה {cOpt + 1}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <button
+                                    type="button"
+                                    className="wts-pill"
+                                    style={{ padding: '2px 6px' }}
+                                    onClick={() => moveElementInSection(sec.id, eIdx, -1)}
+                                  >
+                                    <ArrowUp size={11} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="wts-pill"
+                                    style={{ padding: '2px 6px' }}
+                                    onClick={() => moveElementInSection(sec.id, eIdx, 1)}
+                                  >
+                                    <ArrowDown size={11} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="wts-pill"
+                                    style={{ padding: '2px 6px', color: '#b42318' }}
+                                    onClick={() => deleteElementInSection(sec.id, el.id)}
+                                  >
+                                    <Trash2 size={11} />
+                                  </button>
+                                </div>
+                              </div>
+
+                              {isOpen ? (
+                                <div style={{ marginTop: 10 }}>
+                                  {renderElementEditor(el, (nextEl) =>
+                                    updateElementInSection(sec.id, el.id, () => ({
+                                      ...nextEl,
+                                      columnIndex: colNum,
+                                    }))
+                                  )}
+                                </div>
+                              ) : null}
+                            </div>
+                          );
+                        })}
+
+                        {/* Per-Column Add Element Palette */}
+                        <div
+                          style={{
+                            marginTop: 6,
+                            paddingTop: 8,
+                            borderTop: '1px dashed rgba(16,8,54,0.2)',
+                            display: 'flex',
+                            gap: 5,
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <span style={{ fontSize: 11.5, fontWeight: 800, color: '#4b476a', width: '100%' }}>
+                            + הוספת אלמנט ל{colLabel}:
+                          </span>
+                          {ELEMENT_PALETTE.map((item) => {
+                            const Icon = item.icon;
+                            return (
+                              <button
+                                key={item.type}
+                                type="button"
+                                className="wts-pill"
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                  fontSize: 11.5,
+                                  padding: '4px 8px',
+                                }}
+                                onClick={() => {
+                                  const created: BuilderElement = {
+                                    ...createDefaultElement(item.type),
+                                    columnIndex: colNum,
+                                  };
+                                  // Lock existing elements' columnIndex so adding to one column never shifts others!
+                                  const normalizedExisting = sec.elements.map((ex, idx) => ({
+                                    ...ex,
+                                    columnIndex: (ex.columnIndex !== undefined
+                                      ? Math.min(ex.columnIndex, sec.columns - 1)
+                                      : idx % sec.columns) as 0 | 1 | 2,
+                                  }));
+                                  updateSection(sec.id, {
+                                    elements: [...normalizedExisting, created],
+                                  });
+                                  setExpandedElId(created.id);
+                                }}
+                              >
+                                <Icon size={12} /> {item.label}
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <>
+                  <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {sec.elements.map((el, eIdx) => {
+                      const meta = ELEMENT_PALETTE.find((p) => p.type === el.type);
+                      const isOpen = expandedElId === el.id;
+                      return (
+                        <div
+                          key={el.id}
+                          style={{
+                            border: '1px solid var(--wts-border)',
+                            background: isOpen ? '#fdf1ed' : '#fafafa',
+                            padding: 10,
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: 8,
+                              flexWrap: 'wrap',
+                            }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setExpandedElId(isOpen ? null : el.id)}
+                              style={{
+                                background: 'none',
+                                border: 0,
+                                fontFamily: 'inherit',
+                                fontWeight: 800,
+                                fontSize: 14,
+                                color: '#100836',
+                                cursor: 'pointer',
+                                textAlign: 'right',
+                                flex: 1,
+                              }}
+                            >
+                              {isOpen ? '▼' : '◀'} {meta?.label}:{' '}
+                              <span style={{ fontWeight: 500, color: '#4b476a' }}>
+                                {el.type === 'heading'
+                                  ? el.text
+                                  : el.type === 'text'
+                                    ? el.content.slice(0, 40)
+                                    : el.type === 'form'
+                                      ? el.eventName
+                                      : el.type === 'button'
+                                        ? el.label
+                                        : el.type === 'spacer'
+                                          ? `${el.heightPx}px`
+                                          : el.type === 'inner_section'
+                                            ? `${el.columns} עמודות (${el.children.length} אלמנטים)`
+                                            : el.url || 'ללא קישור'}
+                              </span>
+                            </button>
+                            <div style={{ display: 'flex', gap: 4 }}>
+                              <button
+                                type="button"
+                                className="wts-pill"
+                                style={{ padding: '3px 7px' }}
+                                onClick={() => moveElementInSection(sec.id, eIdx, -1)}
+                              >
+                                <ArrowUp size={12} />
+                              </button>
+                              <button
+                                type="button"
+                                className="wts-pill"
+                                style={{ padding: '3px 7px' }}
+                                onClick={() => moveElementInSection(sec.id, eIdx, 1)}
+                              >
+                                <ArrowDown size={12} />
+                              </button>
+                              <button
+                                type="button"
+                                className="wts-pill"
+                                style={{ padding: '3px 7px', color: '#b42318' }}
+                                onClick={() => deleteElementInSection(sec.id, el.id)}
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
+                          </div>
 
-                      {isOpen ? (
-                        <div style={{ marginTop: 10 }}>
-                          {renderElementEditor(el, (nextEl) =>
-                            updateElementInSection(sec.id, el.id, () => nextEl)
-                          )}
+                          {isOpen ? (
+                            <div style={{ marginTop: 10 }}>
+                              {renderElementEditor(el, (nextEl) =>
+                                updateElementInSection(sec.id, el.id, () => nextEl)
+                              )}
+                            </div>
+                          ) : null}
                         </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
+                      );
+                    })}
+                  </div>
 
-              {/* Add Element Palette Toolbar */}
-              <div
-                style={{
-                  marginTop: 12,
-                  paddingTop: 12,
-                  borderTop: '1px dashed rgba(16,8,54,0.2)',
-                  display: 'flex',
-                  gap: 6,
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                }}
-              >
-                <span style={{ fontSize: 12.5, fontWeight: 800, color: '#4b476a', marginLeft: 4 }}>
-                  הוספת אלמנט לאזור:
-                </span>
-                {ELEMENT_PALETTE.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      key={item.type}
-                      type="button"
-                      className="wts-pill"
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12.5, padding: '5px 10px' }}
-                      onClick={() => {
-                        const created = createDefaultElement(item.type);
-                        updateSection(sec.id, { elements: [...sec.elements, created] });
-                        setExpandedElId(created.id);
-                      }}
-                    >
-                      <Icon size={13} /> + {item.label}
-                    </button>
-                  );
-                })}
-              </div>
+                  {/* Add Element Palette Toolbar (Single Column) */}
+                  <div
+                    style={{
+                      marginTop: 12,
+                      paddingTop: 12,
+                      borderTop: '1px dashed rgba(16,8,54,0.2)',
+                      display: 'flex',
+                      gap: 6,
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <span style={{ fontSize: 12.5, fontWeight: 800, color: '#4b476a', marginLeft: 4 }}>
+                      הוספת אלמנט לאזור:
+                    </span>
+                    {ELEMENT_PALETTE.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={item.type}
+                          type="button"
+                          className="wts-pill"
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12.5, padding: '5px 10px' }}
+                          onClick={() => {
+                            const created = createDefaultElement(item.type);
+                            updateSection(sec.id, { elements: [...sec.elements, created] });
+                            setExpandedElId(created.id);
+                          }}
+                        >
+                          <Icon size={13} /> + {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
             </div>
           ))}
 

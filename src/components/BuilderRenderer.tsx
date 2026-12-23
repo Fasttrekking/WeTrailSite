@@ -267,21 +267,53 @@ export const BuilderRenderer: React.FC<{
                 ...(sec.maxWidth === 'full' ? { padding: '0 20px' } : {}),
               }}
             >
-              <div
-                className={sec.columns > 1 ? `wts-grid-cols-${sec.columns}` : undefined}
-                style={{
-                  display: sec.columns > 1 ? undefined : 'flex',
-                  flexDirection: sec.columns > 1 ? undefined : 'column',
-                  gap: `${sec.gapPx}px`,
-                  alignItems: sec.columns > 1 ? 'start' : undefined,
-                }}
-              >
-                {sec.elements.map((el) => (
-                  <div key={el.id} style={{ width: '100%' }}>
-                    <ElementRenderer el={el} />
-                  </div>
-                ))}
-              </div>
+              {sec.columns > 1 ? (
+                <div
+                  className={`wts-grid-cols-${sec.columns}`}
+                  style={{ gap: `${sec.gapPx}px`, alignItems: 'start' }}
+                >
+                  {Array.from({ length: sec.columns }, (_, colIdx) => {
+                    const colEls = sec.elements.filter((el, elIdx) => {
+                      const assigned =
+                        el.columnIndex !== undefined
+                          ? Math.min(el.columnIndex, sec.columns - 1)
+                          : elIdx % sec.columns;
+                      return assigned === colIdx;
+                    });
+                    return (
+                      <div
+                        key={`col-${colIdx}`}
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: `${sec.gapPx}px`,
+                          width: '100%',
+                        }}
+                      >
+                        {colEls.map((el) => (
+                          <div key={el.id} style={{ width: '100%' }}>
+                            <ElementRenderer el={el} />
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: `${sec.gapPx}px`,
+                  }}
+                >
+                  {sec.elements.map((el) => (
+                    <div key={el.id} style={{ width: '100%' }}>
+                      <ElementRenderer el={el} />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </section>
         );
