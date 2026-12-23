@@ -657,14 +657,284 @@ export const IlanStudioPage: React.FC = () => {
                     setDraft((p) => ({ ...p, hero: { ...p.hero, subtitle: e.target.value } }))
                   }
                 />
-                <label className="wts-label">שורת אזורי פעילות</label>
-                <input
-                  className="wts-input"
-                  value={draft.hero.regions}
-                  onChange={(e) =>
-                    setDraft((p) => ({ ...p, hero: { ...p.hero, regions: e.target.value } }))
-                  }
-                />
+                <div className="wts-grid-2">
+                  <div>
+                    <label className="wts-label">תגית עליונה קטנה (השאירי ריק להסתרה)</label>
+                    <input
+                      className="wts-input"
+                      value={draft.hero.badgeText ?? 'WeTrail · Run. Hike. Train'}
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, hero: { ...p.hero, badgeText: e.target.value } }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="wts-label">שורת אזורי פעילות</label>
+                    <input
+                      className="wts-input"
+                      value={draft.hero.regions}
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, hero: { ...p.hero, regions: e.target.value } }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                {/* FULL HERO HEADING TYPOGRAPHY & COLOR DESIGNER */}
+                <div
+                  style={{
+                    marginTop: 14,
+                    padding: 14,
+                    background: '#f5f2fb',
+                    border: '1px solid var(--wts-border)',
+                  }}
+                >
+                  <div style={{ fontWeight: 800, color: '#100836', marginBottom: 10 }}>
+                    ✏️ עיצוב כותרות ה-Hero (פונט, גודל, הדגש, צבע ויישור)
+                  </div>
+
+                  <div className="wts-grid-3">
+                    <div>
+                      <label className="wts-label" style={{ marginTop: 0 }}>פונט (גופן) ל-Hero</label>
+                      <select
+                        className="wts-input"
+                        value={draft.hero.fontFamily || ''}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            hero: { ...p.hero, fontFamily: e.target.value },
+                          }))
+                        }
+                      >
+                        <option value="">Heebo (ברירת מחדל)</option>
+                        <option value="Assistant">Assistant (אלגנטי)</option>
+                        <option value="Rubik">Rubik (ספורטיבי)</option>
+                        <option value="Secular One">Secular One (עוצמתי)</option>
+                        <option value="Frank Ruhl Libre">Frank Ruhl Libre (קלאסי)</option>
+                        <option value="Varela Round">Varela Round (רך ועגול)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="wts-label" style={{ marginTop: 0 }}>יישור כל הטקסט ב-Hero</label>
+                      <select
+                        className="wts-input"
+                        value={draft.hero.align || 'right'}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            hero: {
+                              ...p.hero,
+                              align: e.target.value as 'right' | 'center' | 'left',
+                            },
+                          }))
+                        }
+                      >
+                        <option value="right">ימין</option>
+                        <option value="center">מרכז</option>
+                        <option value="left">שמאל</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="wts-label" style={{ marginTop: 0 }}>
+                        הדגש (עובי) כותרת ראשית
+                      </label>
+                      <select
+                        className="wts-input"
+                        value={draft.hero.titleWeight ?? 900}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            hero: {
+                              ...p.hero,
+                              titleWeight: Number(e.target.value) as 400 | 500 | 700 | 800 | 900,
+                            },
+                          }))
+                        }
+                      >
+                        <option value={400}>רגיל (400)</option>
+                        <option value={500}>בינוני (500)</option>
+                        <option value={700}>מודגש · Bold (700)</option>
+                        <option value={800}>מודגש חזק (800)</option>
+                        <option value={900}>עבה מאוד (900)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="wts-grid-4" style={{ marginTop: 10 }}>
+                    <div>
+                      <label className="wts-label" style={{ marginTop: 0 }}>
+                        גודל כותרת ראשית: {draft.hero.titleSizePx ?? 74}px
+                      </label>
+                      <input
+                        type="range"
+                        min={32}
+                        max={104}
+                        step={2}
+                        value={draft.hero.titleSizePx ?? 74}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            hero: { ...p.hero, titleSizePx: Number(e.target.value) },
+                          }))
+                        }
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                    <div>
+                      <label className="wts-label" style={{ marginTop: 0 }}>צבע כותרת ראשית</label>
+                      <input
+                        type="color"
+                        value={draft.hero.titleColor || '#FFFFFF'}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            hero: { ...p.hero, titleColor: e.target.value },
+                          }))
+                        }
+                        style={{ width: '100%', height: 36, border: 0, cursor: 'pointer' }}
+                      />
+                    </div>
+                    <div>
+                      <label className="wts-label" style={{ marginTop: 0 }}>
+                        גודל תת-כותרת: {draft.hero.subtitleSizePx ?? 22}px
+                      </label>
+                      <input
+                        type="range"
+                        min={14}
+                        max={40}
+                        value={draft.hero.subtitleSizePx ?? 22}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            hero: { ...p.hero, subtitleSizePx: Number(e.target.value) },
+                          }))
+                        }
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                    <div>
+                      <label className="wts-label" style={{ marginTop: 0 }}>צבע תת-כותרת</label>
+                      <input
+                        type="color"
+                        value={draft.hero.subtitleColor || '#F3EFFE'}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            hero: { ...p.hero, subtitleColor: e.target.value },
+                          }))
+                        }
+                        style={{ width: '100%', height: 36, border: 0, cursor: 'pointer' }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="wts-grid-3" style={{ marginTop: 10 }}>
+                    <div>
+                      <label className="wts-label" style={{ marginTop: 0 }}>הדגש תת-כותרת</label>
+                      <select
+                        className="wts-input"
+                        value={draft.hero.subtitleWeight ?? 600}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            hero: {
+                              ...p.hero,
+                              subtitleWeight: Number(e.target.value) as
+                                | 400
+                                | 500
+                                | 600
+                                | 700
+                                | 800
+                                | 900,
+                            },
+                          }))
+                        }
+                      >
+                        <option value={400}>רגיל (400)</option>
+                        <option value={500}>בינוני (500)</option>
+                        <option value={600}>חצי-מודגש (600)</option>
+                        <option value={700}>מודגש · Bold (700)</option>
+                        <option value={800}>מודגש חזק (800)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="wts-label" style={{ marginTop: 0 }}>
+                        גודל שורת אזורים: {draft.hero.regionsSizePx ?? 15}px
+                      </label>
+                      <input
+                        type="range"
+                        min={12}
+                        max={28}
+                        value={draft.hero.regionsSizePx ?? 15}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            hero: { ...p.hero, regionsSizePx: Number(e.target.value) },
+                          }))
+                        }
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                    <div>
+                      <label className="wts-label" style={{ marginTop: 0 }}>צבע שורת אזורים</label>
+                      <input
+                        type="color"
+                        value={draft.hero.regionsColor || '#F7C3B5'}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            hero: { ...p.hero, regionsColor: e.target.value },
+                          }))
+                        }
+                        style={{ width: '100%', height: 36, border: 0, cursor: 'pointer' }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Live Hero Heading Mini-Preview */}
+                  <div
+                    style={{
+                      marginTop: 12,
+                      padding: 18,
+                      background: '#100836',
+                      textAlign: draft.hero.align || 'right',
+                      fontFamily: draft.hero.fontFamily
+                        ? `'${draft.hero.fontFamily}', 'Heebo', sans-serif`
+                        : undefined,
+                    }}
+                  >
+                    <div
+                      style={{
+                        color: draft.hero.titleColor || '#FFFFFF',
+                        fontWeight: draft.hero.titleWeight ?? 900,
+                        fontSize: `${Math.min(46, Math.round((draft.hero.titleSizePx ?? 74) * 0.65))}px`,
+                        lineHeight: 1.15,
+                      }}
+                    >
+                      {draft.hero.title}
+                    </div>
+                    <div
+                      style={{
+                        color: draft.hero.subtitleColor || '#F3EFFE',
+                        fontWeight: draft.hero.subtitleWeight ?? 600,
+                        fontSize: `${Math.min(24, draft.hero.subtitleSizePx ?? 22)}px`,
+                        marginTop: 6,
+                      }}
+                    >
+                      {draft.hero.subtitle}
+                    </div>
+                    <div
+                      style={{
+                        color: draft.hero.regionsColor || '#F7C3B5',
+                        fontSize: `${draft.hero.regionsSizePx ?? 15}px`,
+                        fontWeight: 700,
+                        marginTop: 6,
+                      }}
+                    >
+                      {draft.hero.regions}
+                    </div>
+                  </div>
+                </div>
                 <div className="wts-grid-2" style={{ marginTop: 8 }}>
                   <div>
                     <label className="wts-label">גובה ה-Hero: {draft.hero.heightPx}px</label>

@@ -118,9 +118,20 @@ export interface SiteDesignConfig {
     pageVideos?: Record<string, string>;
     heightPx: number;
     overlayOpacity: number;
+    badgeText?: string;
     title: string;
     subtitle: string;
     regions: string;
+    align?: 'right' | 'center' | 'left';
+    fontFamily?: string;
+    titleSizePx?: number;
+    titleWeight?: 400 | 500 | 700 | 800 | 900;
+    titleColor?: string;
+    subtitleSizePx?: number;
+    subtitleWeight?: 400 | 500 | 600 | 700 | 800 | 900;
+    subtitleColor?: string;
+    regionsSizePx?: number;
+    regionsColor?: string;
   };
   headingMotion: {
     defaultAnimation: HeadingAnimationType;

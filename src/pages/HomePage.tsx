@@ -102,17 +102,70 @@ export const HomePage: React.FC = () => {
           fallbackImage={fallbackBg}
         />
 
-        <div className="wts-hero-content">
-          <span
-            className="wts-chip"
-            style={{ background: 'rgba(226,112,86,0.28)', color: '#ffd9cf', marginBottom: 14 }}
+        <div
+          className="wts-hero-content"
+          style={{
+            textAlign: config.hero.align || 'right',
+            fontFamily: config.hero.fontFamily
+              ? `'${config.hero.fontFamily}', 'Heebo', sans-serif`
+              : undefined,
+          }}
+        >
+          {(config.hero.badgeText ?? 'WeTrail · Run. Hike. Train').trim() ? (
+            <span
+              className="wts-chip"
+              style={{ background: 'rgba(226,112,86,0.28)', color: '#ffd9cf', marginBottom: 14 }}
+            >
+              {config.hero.badgeText ?? 'WeTrail · Run. Hike. Train'}
+            </span>
+          ) : null}
+          <AnimatedHeading
+            as="h1"
+            style={{
+              color: config.hero.titleColor || '#FFFFFF',
+              fontWeight: config.hero.titleWeight ?? 900,
+              fontSize: `clamp(${Math.max(30, Math.round((config.hero.titleSizePx ?? 74) * 0.56))}px, 6.5vw, ${config.hero.titleSizePx ?? 74}px)`,
+            }}
           >
-            WeTrail · Run. Hike. Train
-          </span>
-          <AnimatedHeading as="h1">{config.hero.title}</AnimatedHeading>
-          <p className="wts-hero-sub">{config.hero.subtitle}</p>
-          <div className="wts-hero-regions">{config.hero.regions}</div>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            {config.hero.title}
+          </AnimatedHeading>
+          {config.hero.subtitle?.trim() ? (
+            <p
+              className="wts-hero-sub"
+              style={{
+                color: config.hero.subtitleColor || '#F3EFFE',
+                fontWeight: config.hero.subtitleWeight ?? 600,
+                fontSize: `clamp(${Math.max(15, Math.round((config.hero.subtitleSizePx ?? 22) * 0.78))}px, 2.3vw, ${config.hero.subtitleSizePx ?? 22}px)`,
+                marginInline: config.hero.align === 'center' ? 'auto' : undefined,
+              }}
+            >
+              {config.hero.subtitle}
+            </p>
+          ) : null}
+          {config.hero.regions?.trim() ? (
+            <div
+              className="wts-hero-regions"
+              style={{
+                color: config.hero.regionsColor || '#F7C3B5',
+                fontSize: `${config.hero.regionsSizePx ?? 15}px`,
+              }}
+            >
+              {config.hero.regions}
+            </div>
+          ) : null}
+          <div
+            style={{
+              display: 'flex',
+              gap: 12,
+              flexWrap: 'wrap',
+              justifyContent:
+                config.hero.align === 'center'
+                  ? 'center'
+                  : config.hero.align === 'left'
+                    ? 'flex-end'
+                    : 'flex-start',
+            }}
+          >
             <Link to="/2joinus/" className="wts-btn" style={{ padding: '13px 26px', fontSize: 16 }}>
               להצטרפות למועדון
             </Link>
