@@ -374,8 +374,8 @@ export const HomePage: React.FC = () => {
             ))}
           </div>
           <div style={{ textAlign: 'center', marginTop: 26 }}>
-            <Link to="/calendar/" className="wts-btn wts-btn--dark-outline">
-              לכל ארכיון שישיטרייל ולוח האירועים <ArrowLeft size={16} />
+            <Link to="/archive/shishitrail/" className="wts-btn wts-btn--dark-outline">
+              לכל ארכיון שישיטרייל <ArrowLeft size={16} />
             </Link>
           </div>
         </div>
@@ -426,8 +426,8 @@ export const HomePage: React.FC = () => {
             ))}
           </div>
           <div style={{ textAlign: 'center', marginTop: 26 }}>
-            <Link to="/calendar/?tab=weekly" className="wts-btn wts-btn--dark-outline">
-              לכל סדרת מסלול אחד בשבוע <ArrowLeft size={16} />
+            <Link to="/archive/weekly_route/" className="wts-btn wts-btn--dark-outline">
+              לכל ארכיון מסלול אחד בשבוע <ArrowLeft size={16} />
             </Link>
           </div>
         </div>

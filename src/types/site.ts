@@ -57,9 +57,23 @@ export interface SiteDetailItem {
   };
 }
 
+export interface CustomEventType {
+  slug: string;
+  label: string;
+  description?: string;
+}
+
+export const DEFAULT_SITE_EVENT_TYPES: CustomEventType[] = [
+  { slug: 'regular', label: 'אימונים רגילים', description: 'אימוני אמצע שבוע ואימוני שגרה קבועים' },
+  { slug: 'shishitrail', label: 'שישיטרייל', description: 'ריצות שטח ארוכות בימי שישי עם מאמני WeTrail' },
+  { slug: 'weekly_route', label: 'מסלול אחד בשבוע', description: 'מסלולי שטח מומלצים מבית WeTrail' },
+  { slug: 'other_events', label: 'אימונים ואירועים אחרים', description: 'מחנות אימונים, מסעות, סדנאות ואירועים מיוחדים' },
+];
+
 export interface LiveAppEvent {
   id: string;
   kind: 'regular' | 'shishitrail' | 'premium_event';
+  event_type_slug?: string;
   title: string;
   description?: string;
   trainer_name?: string;
@@ -159,6 +173,7 @@ export interface SiteDesignConfig {
     purchaseLabel: string;
   };
   customCategories: string[];
+  customEventTypes?: CustomEventType[];
   itemOverrides: Record<
     string,
     {

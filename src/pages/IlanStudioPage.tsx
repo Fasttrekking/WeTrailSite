@@ -18,14 +18,15 @@ import {
   Trash2,
 } from 'lucide-react';
 import rawIndex from '../data/siteIndex.json';
-import type {
-  GpxAccessPolicy,
-  HeadingAnimationType,
-  ItemAccessLevel,
-  SectionBoxStyle,
-  SiteDesignConfig,
-  SiteDetailItem,
-  SiteIndexItem,
+import {
+  DEFAULT_SITE_EVENT_TYPES,
+  type GpxAccessPolicy,
+  type HeadingAnimationType,
+  type ItemAccessLevel,
+  type SectionBoxStyle,
+  type SiteDesignConfig,
+  type SiteDetailItem,
+  type SiteIndexItem,
 } from '../types/site';
 import { APP_URL } from '../components/Layout';
 import { useSiteConfig } from '../context/SiteConfigContext';
@@ -78,6 +79,7 @@ export const IlanStudioPage: React.FC = () => {
 
   // Custom category creator
   const [newCategoryName, setNewCategoryName] = useState('');
+  const [newEventTypeName, setNewEventTypeName] = useState('');
   const [catSearch, setCatSearch] = useState('');
 
   // Archive tab state
@@ -1475,6 +1477,105 @@ export const IlanStudioPage: React.FC = () => {
           {/* TAB 3: CATEGORIES & PAGE ACCESS CONTROL (#5) */}
           {studioTab === 'categories' ? (
             <div>
+              {/* Custom Event Types & Dedicated Archive Pages Manager */}
+              <div className="wts-card" style={{ padding: 20, marginBottom: 18, borderColor: '#e27056' }}>
+                <h3 style={{ margin: '0 0 8px', color: '#100836' }}>
+                  📂 סוגי אימונים ואירועים + עמודי ארכיון נפרדים (מסונכרן עם WeTrailApp)
+                </h3>
+                <p className="wts-card-meta" style={{ marginTop: 0 }}>
+                  כל סוג אירוע כאן מקבל אוטומטית עמוד ארכיון נפרד באתר ותת-תפריט תחת <strong>ארכיון</strong>.
+                </p>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+                  <input
+                    className="wts-input"
+                    style={{ flex: '1 1 260px' }}
+                    placeholder="הוספת סוג אימון/אירוע חדש (למשל: ריצות לילה / מחנות אימונים / סדנאות)..."
+                    value={newEventTypeName}
+                    onChange={(e) => setNewEventTypeName(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="wts-btn"
+                    onClick={() => {
+                      const label = newEventTypeName.trim();
+                      if (!label) return;
+                      const slug =
+                        label
+                          .toLowerCase()
+                          .replace(/[^\u0590-\u05ffa-z0-9]+/g, '-')
+                          .replace(/^-+|-+$/g, '') || `type-${Date.now().toString(36).slice(-4)}`;
+                      const cur = draft.customEventTypes || DEFAULT_SITE_EVENT_TYPES;
+                      if (cur.some((t) => t.slug === slug)) return;
+                      setDraft((p) => ({
+                        ...p,
+                        customEventTypes: [
+                          ...(p.customEventTypes || DEFAULT_SITE_EVENT_TYPES),
+                          { slug, label, description: `ארכיון ייעודי עבור ${label}` },
+                        ],
+                      }));
+                      setNewEventTypeName('');
+                      showToast(`נוסף סוג חדש "${label}" עם עמוד ארכיון /archive/${slug}/!`);
+                    }}
+                  >
+                    <Plus size={15} /> הוספת סוג + עמוד ארכיון
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {(draft.customEventTypes || DEFAULT_SITE_EVENT_TYPES).map((et) => {
+                    const isBuiltIn = DEFAULT_SITE_EVENT_TYPES.some((d) => d.slug === et.slug);
+                    return (
+                      <div
+                        key={et.slug}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 8,
+                          flexWrap: 'wrap',
+                          padding: '8px 12px',
+                          background: '#f5f2fb',
+                          fontSize: 13.5,
+                        }}
+                      >
+                        <div>
+                          <strong>{et.label}</strong>{' '}
+                          <span dir="ltr" style={{ color: '#4b476a', fontSize: 12 }}>
+                            (/archive/{et.slug}/)
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                          <Link
+                            to={`/archive/${encodeURIComponent(et.slug)}/`}
+                            className="wts-pill"
+                            style={{ fontSize: 12, padding: '3px 9px' }}
+                          >
+                            פתיחת עמוד ארכיון ↗
+                          </Link>
+                          {!isBuiltIn ? (
+                            <button
+                              type="button"
+                              className="wts-pill"
+                              style={{ color: '#b42318', fontSize: 12, padding: '3px 9px' }}
+                              onClick={() =>
+                                setDraft((p) => ({
+                                  ...p,
+                                  customEventTypes: (
+                                    p.customEventTypes || DEFAULT_SITE_EVENT_TYPES
+                                  ).filter((x) => x.slug !== et.slug),
+                                }))
+                              }
+                            >
+                              <Trash2 size={12} /> הסר
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="wts-card" style={{ padding: 20, marginBottom: 18 }}>
                 <h3 style={{ margin: '0 0 10px', color: '#100836' }}>
                   5. ניהול קטגוריות מותאמות אישית

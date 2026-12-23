@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronDown, Copy, Menu, Pencil, Plus, Search, Sliders, Smartphone, X } from 'lucide-react';
 import { useSiteConfig } from '../context/SiteConfigContext';
 import { hasSupabaseConfig } from '../services/supabase';
+import { DEFAULT_SITE_EVENT_TYPES } from '../types/site';
 
 export const APP_URL = 'https://we-trail-app.vercel.app';
 
@@ -28,6 +29,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     isStudio ||
     isHome ||
     pathname.startsWith('/calendar') ||
+    pathname.startsWith('/archive') ||
     pathname.startsWith('/articles') ||
     pathname.startsWith('/search');
 
@@ -47,6 +49,16 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       ? 'עריכת עמוד זה'
       : 'עיצוב וניהול';
 
+  const archiveSubmenu = [
+    ...DEFAULT_SITE_EVENT_TYPES,
+    ...(config.customEventTypes || []).filter(
+      (ct) => !DEFAULT_SITE_EVENT_TYPES.some((d) => d.slug === ct.slug)
+    ),
+  ].map((et) => ({
+    to: `/archive/${encodeURIComponent(et.slug)}/`,
+    label: `ארכיון ${et.label}`,
+  }));
+
   const navLinks: { to: string; label: string; children?: { to: string; label: string }[] }[] = [
     { to: '/', label: 'דף הבית' },
     {
@@ -58,6 +70,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       ],
     },
     { to: '/calendar/', label: 'לוח אירועים' },
+    {
+      to: '/archive/',
+      label: 'ארכיון',
+      children: archiveSubmenu,
+    },
     { to: '/articles/', label: 'מאמרים ומחנות' },
     { to: '/2tzur-kesher/', label: 'צור קשר' },
   ];
@@ -292,7 +309,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <div style={{ fontWeight: 800, color: '#e27056', fontSize: 15 }}>קישורים מהירים</div>
               <Link to="/about/">אודות המועדון</Link>
               <Link to="/coaches/">צוות המאמנים שלנו</Link>
-              <Link to="/calendar/">לוח אירועים ושישיטרייל</Link>
+              <Link to="/calendar/">לוח אירועים עתידיים (שבועי)</Link>
+              <Link to="/archive/">ארכיון אירועים לפי סוג</Link>
+              <Link to="/archive/shishitrail/">ארכיון שישיטרייל</Link>
+              <Link to="/archive/weekly_route/">ארכיון מסלול אחד בשבוע</Link>
               <Link to="/wetrail-2026-27-season-events/">אירועי עונת 2026/27</Link>
               <Link to="/articles/">מאמרים, טיפים ומחנות</Link>
               <Link to="/search">חיפוש מידע באתר</Link>

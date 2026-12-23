@@ -1,12 +1,14 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from '../services/supabase';
 import { STARTER_TEMPLATES } from '../data/builderTemplates';
-import type {
-  GpxAccessPolicy,
-  HeadingAnimationType,
-  ItemAccessLevel,
-  SiteDesignConfig,
-  SiteIndexItem,
+import {
+  DEFAULT_SITE_EVENT_TYPES,
+  type CustomEventType,
+  type GpxAccessPolicy,
+  type HeadingAnimationType,
+  type ItemAccessLevel,
+  type SiteDesignConfig,
+  type SiteIndexItem,
 } from '../types/site';
 
 const LOCAL_CONFIG_KEY = 'wetrail_site_design_config_v1';
@@ -146,6 +148,7 @@ export const DEFAULT_SITE_CONFIG: SiteDesignConfig = {
     'למנויים בלבד',
     'למנהלת בלבד (מוסתר)',
   ],
+  customEventTypes: DEFAULT_SITE_EVENT_TYPES,
   itemOverrides: {},
   builderPages: [
     {
@@ -208,6 +211,15 @@ function mergeConfig(saved?: Partial<SiteDesignConfig> | null): SiteDesignConfig
       Array.isArray(saved.customCategories) && saved.customCategories.length > 0
         ? saved.customCategories
         : DEFAULT_SITE_CONFIG.customCategories,
+    customEventTypes: (() => {
+      const merged: CustomEventType[] = [...DEFAULT_SITE_EVENT_TYPES];
+      (saved.customEventTypes || []).forEach((ct) => {
+        if (ct?.slug && ct?.label && !merged.some((m) => m.slug === ct.slug)) {
+          merged.push(ct);
+        }
+      });
+      return merged;
+    })(),
     itemOverrides: { ...(saved.itemOverrides || {}) },
     builderPages:
       Array.isArray(saved.builderPages) && saved.builderPages.length > 0
@@ -285,9 +297,24 @@ export const SiteConfigProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       .eq('id', 1)
       .maybeSingle()
       .then(({ data }) => {
-        const remote = (data?.texts as any)?.siteConfig;
-        if (remote && typeof remote === 'object') {
-          const merged = mergeConfig(remote);
+        const texts = (data?.texts || {}) as any;
+        const remote = texts?.siteConfig;
+        const appCustomTypes = Array.isArray(texts?.customEventTypes)
+          ? texts.customEventTypes
+          : [];
+        if ((remote && typeof remote === 'object') || appCustomTypes.length > 0) {
+          const combined = {
+            ...(remote || {}),
+            customEventTypes: [
+              ...(remote?.customEventTypes || []),
+              ...appCustomTypes.map((ct: any) => ({
+                slug: ct.slug,
+                label: ct.label,
+                description: ct.description || `ארכיון ייעודי עבור ${ct.label}`,
+              })),
+            ],
+          };
+          const merged = mergeConfig(combined);
           setConfig(merged);
           try {
             localStorage.setItem(LOCAL_CONFIG_KEY, JSON.stringify(merged));
