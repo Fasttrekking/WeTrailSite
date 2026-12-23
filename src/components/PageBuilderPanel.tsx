@@ -974,6 +974,80 @@ export const PageBuilderPanel: React.FC<Props> = ({
             >
               <Trash2 size={13} style={{ verticalAlign: 'middle' }} /> מחיקת עמוד
             </button>
+
+            {/* Direct Page Hero Background Video bar (always keeps title + "חזרה לדף הבית" on top of video!) */}
+            <div
+              style={{
+                width: '100%',
+                marginTop: 6,
+                padding: '10px 12px',
+                background: '#f5f2fb',
+                border: '1px solid var(--wts-border)',
+                display: 'flex',
+                gap: 8,
+                flexWrap: 'wrap',
+                alignItems: 'center',
+              }}
+            >
+              <span style={{ fontWeight: 800, fontSize: 13, color: '#100836', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Video size={14} color="#e27056" /> וידאו רקע לחלק העליון של העמוד (מאחורי שם העמוד ו״חזרה לדף הבית״):
+              </span>
+              <input
+                className="wts-input"
+                dir="ltr"
+                style={{ flex: '1 1 240px', padding: '6px 10px' }}
+                placeholder="קישור YouTube או MP4 לרקע העליון של העמוד"
+                value={activePage.heroVideoUrl || activePage.sections[0]?.backgroundVideoUrl || ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  updateActivePage((p) => ({
+                    ...p,
+                    heroVideoUrl: val,
+                    sections:
+                      p.sections.length > 0 && p.sections[0].name.includes('כותרת')
+                        ? [{ ...p.sections[0], backgroundVideoUrl: val }, ...p.sections.slice(1)]
+                        : p.sections,
+                  }));
+                }}
+              />
+              <button
+                type="button"
+                className="wts-pill"
+                style={{ fontSize: 12, padding: '5px 10px' }}
+                onClick={() => {
+                  const val = draft.hero.videoUrl;
+                  updateActivePage((p) => ({
+                    ...p,
+                    heroVideoUrl: val,
+                    sections:
+                      p.sections.length > 0 && p.sections[0].name.includes('כותרת')
+                        ? [{ ...p.sections[0], backgroundVideoUrl: val }, ...p.sections.slice(1)]
+                        : p.sections,
+                  }));
+                }}
+              >
+                השתמש בוידאו של דף הבית
+              </button>
+              {activePage.heroVideoUrl || activePage.sections[0]?.backgroundVideoUrl ? (
+                <button
+                  type="button"
+                  className="wts-pill"
+                  style={{ fontSize: 12, padding: '5px 10px', color: '#b42318' }}
+                  onClick={() =>
+                    updateActivePage((p) => ({
+                      ...p,
+                      heroVideoUrl: '',
+                      sections:
+                        p.sections.length > 0 && p.sections[0].name.includes('כותרת')
+                          ? [{ ...p.sections[0], backgroundVideoUrl: '' }, ...p.sections.slice(1)]
+                          : p.sections,
+                    }))
+                  }
+                >
+                  הסר וידאו
+                </button>
+              ) : null}
+            </div>
           </div>
         ) : null}
       </div>

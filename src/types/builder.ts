@@ -127,6 +127,7 @@ export interface BuilderPage {
   id: string;
   title: string;
   slug: string; // e.g. "desert-camp-2027" -> /desert-camp-2027/  |  "__home__" appends to homepage
+  heroVideoUrl?: string; // Optional full-bleed Hero video behind page title & transparent top menu
   status: 'publish' | 'draft';
   accessLevel: ItemAccessLevel;
   categories: string[];

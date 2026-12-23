@@ -174,7 +174,10 @@ export const CoachesPage: React.FC = () => {
     return (
       <div>
         <PageHeroBanner
-          videoUrlOverride={firstSecIsHeader ? firstSec.backgroundVideoUrl : undefined}
+          videoUrlOverride={
+            customBuilderPage.heroVideoUrl ||
+            (firstSecIsHeader ? firstSec.backgroundVideoUrl : undefined)
+          }
           overlayOpacityOverride={firstSecIsHeader ? firstSec.backgroundVideoOverlay : undefined}
           backgroundColor={firstSecIsHeader ? firstSec.backgroundColor : undefined}
         >
