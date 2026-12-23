@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import type { BuilderElement, BuilderSection } from '../types/builder';
 import { AnimatedHeading } from './AnimatedHeading';
 import { EventRegistrationForm } from './EventRegistrationForm';
-import { HeroVideoLayer, extractYoutubeId } from './HeroVideoLayer';
+import { HeroVideoLayer, hasSupportedHeroVideo } from './HeroVideoLayer';
 
 function getVideoEmbedUrl(raw: string): string | null {
   if (!raw) return null;
@@ -229,7 +229,7 @@ export const BuilderRenderer: React.FC<{
   return (
     <>
       {sections.map((sec, idx) => {
-        const hasBgVideo = Boolean(extractYoutubeId(sec.backgroundVideoUrl));
+        const hasBgVideo = hasSupportedHeroVideo(sec.backgroundVideoUrl);
         const topPad =
           isStandalonePage && idx === 0
             ? Math.max(sec.paddingTopPx, 108)

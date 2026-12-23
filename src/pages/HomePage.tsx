@@ -19,6 +19,7 @@ import { APP_URL } from '../components/Layout';
 import { useSiteConfig } from '../context/SiteConfigContext';
 import { AnimatedHeading } from '../components/AnimatedHeading';
 import { BuilderRenderer } from '../components/BuilderRenderer';
+import { HeroVideoLayer } from '../components/HeroVideoLayer';
 
 const siteIndex = rawIndex as SiteIndexItem[];
 
@@ -30,14 +31,6 @@ const ICON_MAP: Record<InfoBoxItem['icon'], React.FC<{ size?: number }>> = {
   dumbbell: Dumbbell,
   users: Users,
 };
-
-function extractYoutubeId(rawUrl: string): string | null {
-  if (!rawUrl) return null;
-  const m = rawUrl.match(
-    /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/
-  );
-  return m ? m[1] : null;
-}
 
 export const HomePage: React.FC = () => {
   const { config, canViewItem, getItemAllCategories } = useSiteConfig();
@@ -51,8 +44,6 @@ export const HomePage: React.FC = () => {
       })
       .catch(() => undefined);
   }, []);
-
-  const ytId = extractYoutubeId(config.hero.videoUrl);
 
   const publishedPosts = siteIndex
     .filter((i) => i.postType === 'post' && canViewItem(i))
@@ -82,29 +73,12 @@ export const HomePage: React.FC = () => {
 
   return (
     <div>
-      {/* 1. FULL-BLEED HERO WITH 100% COVER VIDEO */}
+      {/* 1. FULL-BLEED HERO WITH 100% COVER VIDEO (Desktop + Mobile iOS/Android) */}
       <section className="wts-hero" style={{ minHeight: `${config.hero.heightPx}px` }}>
-        {ytId ? (
-          <div className="wts-hero-video-wrap" aria-hidden="true">
-            <iframe
-              className="wts-hero-video-iframe"
-              src={`https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&loop=1&playlist=${ytId}&controls=0&showinfo=0&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3`}
-              title="WeTrail Hero Video"
-              allow="autoplay; encrypted-media"
-            />
-          </div>
-        ) : fallbackBg ? (
-          <img src={fallbackBg} alt="WeTrail" className="wts-hero-bg" />
-        ) : null}
-
-        <div
-          className="wts-hero-overlay"
-          style={{
-            background: `linear-gradient(180deg, rgba(16,8,54,${config.hero.overlayOpacity}) 0%, rgba(16,8,54,${Math.min(
-              0.88,
-              config.hero.overlayOpacity + 0.16
-            )}) 100%)`,
-          }}
+        <HeroVideoLayer
+          videoUrl={config.hero.videoUrl}
+          overlayOpacity={config.hero.overlayOpacity}
+          fallbackImage={fallbackBg}
         />
 
         <div className="wts-hero-content">
