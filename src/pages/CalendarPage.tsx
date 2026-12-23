@@ -154,6 +154,14 @@ export const CalendarPage: React.FC = () => {
     return liveEvents.filter((ev) => getEventTypeSlug(ev) === typeFilter);
   }, [liveEvents, typeFilter]);
 
+  // "All Upcoming" list view excludes regular weekly trainings by default (unless user explicitly picks 'אימונים רגילים')
+  const listModeEvents = useMemo(() => {
+    if (typeFilter === 'all') {
+      return liveEvents.filter((ev) => getEventTypeSlug(ev) !== 'regular');
+    }
+    return filteredUpcoming;
+  }, [liveEvents, filteredUpcoming, typeFilter]);
+
   const eventsByDate = useMemo(() => {
     const map = new Map<string, LiveAppEvent[]>();
     filteredUpcoming.forEach((ev) => {
@@ -350,7 +358,7 @@ export const CalendarPage: React.FC = () => {
               }}
             >
               <CalendarIcon size={24} color="#e27056" />
-              אירועים עתידיים ({filteredUpcoming.length})
+              אירועים עתידיים ({viewMode === 'list' ? listModeEvents.length : filteredUpcoming.length})
             </h2>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -417,7 +425,7 @@ export const CalendarPage: React.FC = () => {
                 className={`wts-pill ${viewMode === 'list' ? 'active' : ''}`}
                 onClick={() => setViewMode('list')}
               >
-                📋 כל העתידיים ({filteredUpcoming.length})
+                📋 כל העתידיים ({listModeEvents.length})
               </button>
             </div>
           </div>
@@ -576,13 +584,13 @@ export const CalendarPage: React.FC = () => {
                     <button type="button" className="wts-btn" onClick={() => shiftWeek(1)}>
                       מעבר לשבוע הבא <ChevronLeft size={15} />
                     </button>
-                    {filteredUpcoming.length > 0 ? (
+                    {listModeEvents.length > 0 ? (
                       <button
                         type="button"
                         className="wts-btn wts-btn--dark-outline"
                         onClick={() => setViewMode('list')}
                       >
-                        לכל האירועים העתידיים ({filteredUpcoming.length})
+                        לכל האירועים העתידיים ({listModeEvents.length})
                       </button>
                     ) : null}
                   </div>
@@ -615,19 +623,27 @@ export const CalendarPage: React.FC = () => {
               )}
             </>
           ) : (
-            /* ALL UPCOMING LIST */
+            /* ALL UPCOMING LIST (Excludes regular weekly trainings by default unless explicitly filtered!) */
             loadingLive ? (
               <div className="wts-card" style={{ padding: 20, background: '#fff' }}>
                 טוען אירועים עתידיים...
               </div>
-            ) : filteredUpcoming.length === 0 ? (
+            ) : listModeEvents.length === 0 ? (
               <div className="wts-card" style={{ padding: 20, background: '#fff' }}>
-                אין כרגע אירועים עתידיים בקטגוריה שנבחרה.
+                אין כרגע אירועים מיוחדים או שישיטרייל עתידיים בקטגוריה שנבחרה.
+                {typeFilter === 'all' ? ' (אימונים רגילים שבועיים מוצגים בתצוגה השבועית או בסינון "אימונים רגילים".)' : ''}
               </div>
             ) : (
-              <div className="wts-grid-3">
-                {filteredUpcoming.map(renderEventCard)}
-              </div>
+              <>
+                {typeFilter === 'all' ? (
+                  <div className="wts-card-meta" style={{ marginBottom: 12 }}>
+                    מוצגים כל האירועים העתידיים (שישיטרייל, מסלול אחד בשבוע ואירועים מיוחדים — ללא אימונים רגילים שבועיים).
+                  </div>
+                ) : null}
+                <div className="wts-grid-3">
+                  {listModeEvents.map(renderEventCard)}
+                </div>
+              </>
             )
           )}
         </div>
