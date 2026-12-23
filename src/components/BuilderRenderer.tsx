@@ -220,27 +220,72 @@ const ElementRenderer: React.FC<{ el: BuilderElement }> = ({ el }) => {
         </div>
       );
 
-    case 'spacer':
+    case 'spacer': {
+      const justify =
+        el.align === 'center' ? 'center' : el.align === 'left' ? 'flex-end' : 'flex-start';
+      const thickness = el.dividerThicknessPx ?? 2;
+      const widthPct = el.dividerWidthPct ?? 100;
+      const styleType = el.dividerStyle ?? 'solid';
       return (
         <div
           style={{
             height: `${el.heightPx}px`,
             display: 'flex',
             alignItems: 'center',
+            justifyContent: justify,
           }}
         >
           {el.showDivider ? (
             <hr
               style={{
-                width: '100%',
+                width: `${widthPct}%`,
                 border: 0,
-                borderTop: `1.5px solid ${el.dividerColor || '#d9d4e8'}`,
+                borderTop: `${thickness}px ${styleType} ${el.dividerColor || '#E27056'}`,
                 margin: 0,
               }}
             />
           ) : null}
         </div>
       );
+    }
+
+    case 'box': {
+      const accentBorderStyle: React.CSSProperties =
+        el.accentSide === 'right'
+          ? { borderRight: `6px solid ${el.accentColor || '#E27056'}` }
+          : el.accentSide === 'top'
+            ? { borderTop: `6px solid ${el.accentColor || '#E27056'}` }
+            : {};
+      return (
+        <div
+          style={{
+            background: el.bgColor,
+            color: el.textColor,
+            border:
+              el.borderWidthPx > 0
+                ? `${el.borderWidthPx}px solid ${el.borderColor || '#E27056'}`
+                : undefined,
+            ...accentBorderStyle,
+            borderRadius: `${el.borderRadiusPx}px`,
+            padding: `${el.paddingPx}px`,
+            minHeight: el.minHeightPx ? `${el.minHeightPx}px` : undefined,
+            boxShadow: el.shadow ? '0 10px 26px rgba(16, 8, 54, 0.14)' : undefined,
+            textAlign: el.align,
+          }}
+        >
+          {el.title?.trim() ? (
+            <div style={{ fontSize: 20, fontWeight: 900, marginBottom: el.content?.trim() ? 8 : 0 }}>
+              {el.title}
+            </div>
+          ) : null}
+          {el.content?.trim() ? (
+            <div style={{ fontSize: 15.5, lineHeight: 1.75, whiteSpace: 'pre-wrap' }}>
+              {renderFormattedText(el.content)}
+            </div>
+          ) : null}
+        </div>
+      );
+    }
 
     case 'button': {
       const justify =

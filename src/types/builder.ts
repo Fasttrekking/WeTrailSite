@@ -7,6 +7,7 @@ export type BuilderElementType =
   | 'video'
   | 'form'
   | 'spacer'
+  | 'box'
   | 'button'
   | 'inner_section';
 
@@ -99,6 +100,28 @@ export interface BuilderSpacerElement {
   heightPx: number;
   showDivider: boolean;
   dividerColor: string;
+  dividerThicknessPx?: number;
+  dividerWidthPct?: number;
+  dividerStyle?: 'solid' | 'dashed' | 'dotted';
+  align?: TextAlign;
+}
+
+export interface BuilderBoxElement {
+  id: string;
+  type: 'box';
+  title: string;
+  content: string;
+  bgColor: string;
+  textColor: string;
+  borderColor: string;
+  borderWidthPx: number;
+  accentSide: 'right' | 'top' | 'none';
+  accentColor: string;
+  borderRadiusPx: number;
+  paddingPx: number;
+  minHeightPx?: number;
+  shadow: boolean;
+  align: TextAlign;
 }
 
 export interface BuilderButtonElement {
@@ -132,6 +155,7 @@ export type BuilderElement = (
   | BuilderVideoElement
   | BuilderFormElement
   | BuilderSpacerElement
+  | BuilderBoxElement
   | BuilderButtonElement
   | BuilderInnerSectionElement
 ) & {

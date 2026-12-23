@@ -18,6 +18,7 @@ import {
   Plus,
   Save,
   Search,
+  Square,
   Trash2,
   Type,
   Video,
@@ -80,7 +81,8 @@ const ELEMENT_PALETTE: { type: BuilderElementType; label: string; icon: React.FC
   { type: 'video', label: 'וידאו', icon: Video },
   { type: 'form', label: 'טופס רישום', icon: FormInput },
   { type: 'button', label: 'כפתור / UPay', icon: MousePointerClick },
-  { type: 'spacer', label: 'רווח / קו', icon: Minus },
+  { type: 'box', label: 'קוביית עיצוב / הדגשה', icon: Square },
+  { type: 'spacer', label: 'קו הפרדה / רווח', icon: Minus },
   { type: 'inner_section', label: 'אזור פנימי', icon: Columns },
 ];
 
@@ -1006,34 +1008,247 @@ export const PageBuilderPanel: React.FC<Props> = ({
 
       case 'spacer':
         return (
-          <div className="wts-grid-3" style={{ alignItems: 'center' }}>
-            <div>
-              <label className="wts-label" style={{ marginTop: 0 }}>
-                גובה הרווח: {el.heightPx}px
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="wts-grid-3" style={{ alignItems: 'center' }}>
+              <label style={{ fontSize: 14, fontWeight: 700 }}>
+                <input
+                  type="checkbox"
+                  checked={el.showDivider}
+                  onChange={(e) => onChange({ ...el, showDivider: e.target.checked })}
+                />{' '}
+                הצג קו ויזואלי
               </label>
-              <input
-                type="range"
-                min={8}
-                max={180}
-                value={el.heightPx}
-                onChange={(e) => onChange({ ...el, heightPx: Number(e.target.value) })}
-                style={{ width: '100%' }}
-              />
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>
+                  גובה הרווח: {el.heightPx}px
+                </label>
+                <input
+                  type="range"
+                  min={4}
+                  max={160}
+                  value={el.heightPx}
+                  onChange={(e) => onChange({ ...el, heightPx: Number(e.target.value) })}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>
+                  צבע הקו
+                </label>
+                <input
+                  type="color"
+                  value={el.dividerColor}
+                  onChange={(e) => onChange({ ...el, dividerColor: e.target.value })}
+                  style={{ width: '100%', height: 36, border: 0, cursor: 'pointer' }}
+                />
+              </div>
             </div>
-            <label style={{ fontSize: 14, fontWeight: 700 }}>
-              <input
-                type="checkbox"
-                checked={el.showDivider}
-                onChange={(e) => onChange({ ...el, showDivider: e.target.checked })}
-              />{' '}
-              הצג קו מפריד באמצע
-            </label>
+            {el.showDivider ? (
+              <div className="wts-grid-4">
+                <div>
+                  <label className="wts-label" style={{ marginTop: 0 }}>
+                    עובי הקו (הדגשה): {el.dividerThicknessPx ?? 3}px
+                  </label>
+                  <input
+                    type="range"
+                    min={1}
+                    max={14}
+                    value={el.dividerThicknessPx ?? 3}
+                    onChange={(e) => onChange({ ...el, dividerThicknessPx: Number(e.target.value) })}
+                    style={{ width: '100%' }}
+                  />
+                </div>
+                <div>
+                  <label className="wts-label" style={{ marginTop: 0 }}>
+                    רוחב הקו: {el.dividerWidthPct ?? 100}%
+                  </label>
+                  <input
+                    type="range"
+                    min={10}
+                    max={100}
+                    step={5}
+                    value={el.dividerWidthPct ?? 100}
+                    onChange={(e) => onChange({ ...el, dividerWidthPct: Number(e.target.value) })}
+                    style={{ width: '100%' }}
+                  />
+                </div>
+                <div>
+                  <label className="wts-label" style={{ marginTop: 0 }}>סגנון הקו</label>
+                  <select
+                    className="wts-input"
+                    value={el.dividerStyle ?? 'solid'}
+                    onChange={(e) =>
+                      onChange({
+                        ...el,
+                        dividerStyle: e.target.value as 'solid' | 'dashed' | 'dotted',
+                      })
+                    }
+                  >
+                    <option value="solid">קו רציף</option>
+                    <option value="dashed">קו מקווקו</option>
+                    <option value="dotted">קו מנוקד</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="wts-label" style={{ marginTop: 0 }}>יישור הקו</label>
+                  <select
+                    className="wts-input"
+                    value={el.align ?? 'right'}
+                    onChange={(e) => onChange({ ...el, align: e.target.value as TextAlign })}
+                  >
+                    <option value="right">ימין</option>
+                    <option value="center">מרכז</option>
+                    <option value="left">שמאל</option>
+                  </select>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        );
+
+      case 'box':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <input
-              type="color"
-              value={el.dividerColor}
-              onChange={(e) => onChange({ ...el, dividerColor: e.target.value })}
-              style={{ width: '100%', height: 36, border: 0 }}
+              className="wts-input"
+              placeholder="כותרת הקובייה (אופציונלי — אפשר להשאיר ריק)"
+              value={el.title}
+              onChange={(e) => onChange({ ...el, title: e.target.value })}
             />
+            <textarea
+              className="wts-input"
+              rows={3}
+              placeholder="תוכן בתוך הקובייה (אופציונלי — תומך גם ב-**מודגש** וב-[קישור](https://...))"
+              value={el.content}
+              onChange={(e) => onChange({ ...el, content: e.target.value })}
+            />
+            <div className="wts-grid-4">
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>צבע רקע קובייה</label>
+                <input
+                  type="color"
+                  value={el.bgColor}
+                  onChange={(e) => onChange({ ...el, bgColor: e.target.value })}
+                  style={{ width: '100%', height: 36, border: 0, cursor: 'pointer' }}
+                />
+              </div>
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>צבע טקסט</label>
+                <input
+                  type="color"
+                  value={el.textColor}
+                  onChange={(e) => onChange({ ...el, textColor: e.target.value })}
+                  style={{ width: '100%', height: 36, border: 0, cursor: 'pointer' }}
+                />
+              </div>
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>צבע מסגרת</label>
+                <input
+                  type="color"
+                  value={el.borderColor}
+                  onChange={(e) => onChange({ ...el, borderColor: e.target.value })}
+                  style={{ width: '100%', height: 36, border: 0, cursor: 'pointer' }}
+                />
+              </div>
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>צבע פס הדגשה</label>
+                <input
+                  type="color"
+                  value={el.accentColor}
+                  onChange={(e) => onChange({ ...el, accentColor: e.target.value })}
+                  style={{ width: '100%', height: 36, border: 0, cursor: 'pointer' }}
+                />
+              </div>
+            </div>
+            <div className="wts-grid-4">
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>פס הדגשה</label>
+                <select
+                  className="wts-input"
+                  value={el.accentSide}
+                  onChange={(e) =>
+                    onChange({ ...el, accentSide: e.target.value as 'right' | 'top' | 'none' })
+                  }
+                >
+                  <option value="right">פס הדגשה מימין</option>
+                  <option value="top">פס הדגשה למעלה</option>
+                  <option value="none">ללא פס הדגשה</option>
+                </select>
+              </div>
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>
+                  עובי מסגרת: {el.borderWidthPx}px
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={8}
+                  value={el.borderWidthPx}
+                  onChange={(e) => onChange({ ...el, borderWidthPx: Number(e.target.value) })}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>
+                  עיגול פינות: {el.borderRadiusPx}px
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={24}
+                  value={el.borderRadiusPx}
+                  onChange={(e) => onChange({ ...el, borderRadiusPx: Number(e.target.value) })}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>
+                  ריווח פנימי: {el.paddingPx}px
+                </label>
+                <input
+                  type="range"
+                  min={8}
+                  max={48}
+                  step={2}
+                  value={el.paddingPx}
+                  onChange={(e) => onChange({ ...el, paddingPx: Number(e.target.value) })}
+                  style={{ width: '100%' }}
+                />
+              </div>
+            </div>
+            <div className="wts-grid-3" style={{ alignItems: 'center' }}>
+              <select
+                className="wts-input"
+                value={el.align}
+                onChange={(e) => onChange({ ...el, align: e.target.value as TextAlign })}
+              >
+                <option value="right">יישור לימין</option>
+                <option value="center">יישור למרכז</option>
+                <option value="left">יישור לשמאל</option>
+              </select>
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>
+                  גובה מינימלי: {el.minHeightPx || 0}px
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={260}
+                  step={10}
+                  value={el.minHeightPx || 0}
+                  onChange={(e) => onChange({ ...el, minHeightPx: Number(e.target.value) })}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <label style={{ fontSize: 13.5, fontWeight: 700 }}>
+                <input
+                  type="checkbox"
+                  checked={el.shadow}
+                  onChange={(e) => onChange({ ...el, shadow: e.target.checked })}
+                />{' '}
+                הוסף צל להדגשה
+              </label>
+            </div>
           </div>
         );
 
@@ -1977,8 +2192,10 @@ export const PageBuilderPanel: React.FC<Props> = ({
                                           : el.type === 'button'
                                             ? el.label
                                             : el.type === 'spacer'
-                                              ? `${el.heightPx}px`
-                                              : el.type === 'inner_section'
+                                              ? `קו ${el.dividerThicknessPx ?? 3}px (${el.dividerWidthPct ?? 100}%)`
+                                              : el.type === 'box'
+                                                ? el.title || 'קוביית עיצוב'
+                                                : el.type === 'inner_section'
                                                 ? `${el.columns} עמודות`
                                                 : el.url
                                                   ? 'מוגדר'
@@ -2156,8 +2373,10 @@ export const PageBuilderPanel: React.FC<Props> = ({
                                       : el.type === 'button'
                                         ? el.label
                                         : el.type === 'spacer'
-                                          ? `${el.heightPx}px`
-                                          : el.type === 'inner_section'
+                                          ? `קו ${el.dividerThicknessPx ?? 3}px (${el.dividerWidthPct ?? 100}%)`
+                                          : el.type === 'box'
+                                            ? el.title || 'קוביית עיצוב'
+                                            : el.type === 'inner_section'
                                             ? `${el.columns} עמודות (${el.children.length} אלמנטים)`
                                             : el.url || 'ללא קישור'}
                               </span>

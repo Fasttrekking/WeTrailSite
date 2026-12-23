@@ -85,9 +85,31 @@ export function createDefaultElement(type: BuilderElementType): BuilderElement {
       return {
         id: uid('el'),
         type: 'spacer',
-        heightPx: 32,
-        showDivider: false,
-        dividerColor: '#d9d4e8',
+        heightPx: 24,
+        showDivider: true,
+        dividerColor: '#E27056',
+        dividerThicknessPx: 4,
+        dividerWidthPct: 100,
+        dividerStyle: 'solid',
+        align: 'right',
+      };
+    case 'box':
+      return {
+        id: uid('el'),
+        type: 'box',
+        title: 'קוביית הדגשה ועיצוב',
+        content: 'הקלידי כאן מלל מודגש, טיפ חשוב או הערה בולטת (אפשר להשאיר ריק לשימוש כקובייה ויזואלית צבעונית).',
+        bgColor: '#FDF1ED',
+        textColor: '#100836',
+        borderColor: '#E27056',
+        borderWidthPx: 1,
+        accentSide: 'right',
+        accentColor: '#E27056',
+        borderRadiusPx: 4,
+        paddingPx: 22,
+        minHeightPx: 0,
+        shadow: true,
+        align: 'right',
       };
     case 'button':
       return {
