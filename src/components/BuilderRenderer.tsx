@@ -5,6 +5,25 @@ import { AnimatedHeading } from './AnimatedHeading';
 import { EventRegistrationForm } from './EventRegistrationForm';
 import { HeroVideoLayer, hasSupportedHeroVideo } from './HeroVideoLayer';
 
+function hexToRgba(color: string, opacity?: number): string {
+  const alpha = opacity === undefined ? 1 : Math.min(1, Math.max(0, opacity));
+  if (alpha >= 0.999) return color;
+  const clean = (color || '').trim();
+  const m = clean.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (!m) return color;
+  let hex = m[1];
+  if (hex.length === 3) {
+    hex = hex
+      .split('')
+      .map((c) => c + c)
+      .join('');
+  }
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 function getVideoEmbedUrl(raw: string): string | null {
   if (!raw) return null;
   const yt = raw.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/);
@@ -259,7 +278,7 @@ const ElementRenderer: React.FC<{ el: BuilderElement }> = ({ el }) => {
       return (
         <div
           style={{
-            background: el.bgColor,
+            background: hexToRgba(el.bgColor, el.bgOpacity),
             color: el.textColor,
             border:
               el.borderWidthPx > 0
@@ -327,7 +346,7 @@ const ElementRenderer: React.FC<{ el: BuilderElement }> = ({ el }) => {
         <div
           className={`wts-grid-cols-${el.columns}`}
           style={{
-            background: el.backgroundColor,
+            background: hexToRgba(el.backgroundColor, el.backgroundOpacity),
             border: el.borderColor ? `1.5px solid ${el.borderColor}` : undefined,
             borderRadius: `${el.borderRadiusPx}px`,
             padding: `${el.paddingPx}px`,
@@ -366,7 +385,7 @@ export const BuilderRenderer: React.FC<{
               position: 'relative',
               overflow: hasBgVideo ? 'hidden' : undefined,
               minHeight: hasBgVideo ? 280 : undefined,
-              backgroundColor: sec.backgroundColor,
+              backgroundColor: hexToRgba(sec.backgroundColor, sec.backgroundOpacity),
               backgroundImage:
                 !hasBgVideo && sec.backgroundImage ? `url(${sec.backgroundImage})` : undefined,
               backgroundSize: 'cover',

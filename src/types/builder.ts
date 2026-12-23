@@ -112,6 +112,7 @@ export interface BuilderBoxElement {
   title: string;
   content: string;
   bgColor: string;
+  bgOpacity?: number; // 0..1 (1 = full color, 0.15 = light/soft tint, 0 = transparent)
   textColor: string;
   borderColor: string;
   borderWidthPx: number;
@@ -131,6 +132,7 @@ export interface BuilderButtonElement {
   url: string;
   align: TextAlign;
   bgColor: string;
+  bgOpacity?: number; // 0..1 (1 = full color, 0.15 = light/soft tint, 0 = transparent)
   textColor: string;
   radiusPx: number;
   openInNewTab: boolean;
@@ -141,6 +143,7 @@ export interface BuilderInnerSectionElement {
   type: 'inner_section';
   columns: 1 | 2 | 3;
   backgroundColor: string;
+  backgroundOpacity?: number; // 0..1 (controls color intensity / lightness on white)
   borderColor: string;
   borderRadiusPx: number;
   paddingPx: number;
@@ -166,6 +169,7 @@ export interface BuilderSection {
   id: string;
   name: string;
   backgroundColor: string;
+  backgroundOpacity?: number; // 0..1 (controls color intensity / lightness)
   backgroundImage?: string;
   backgroundVideoUrl?: string;
   backgroundVideoOverlay?: number;

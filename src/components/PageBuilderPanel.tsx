@@ -1124,13 +1124,27 @@ export const PageBuilderPanel: React.FC<Props> = ({
             />
             <div className="wts-grid-4">
               <div>
-                <label className="wts-label" style={{ marginTop: 0 }}>צבע רקע קובייה</label>
-                <input
-                  type="color"
-                  value={el.bgColor}
-                  onChange={(e) => onChange({ ...el, bgColor: e.target.value })}
-                  style={{ width: '100%', height: 36, border: 0, cursor: 'pointer' }}
-                />
+                <label className="wts-label" style={{ marginTop: 0 }}>
+                  צבע רקע ({Math.round((el.bgOpacity ?? 1) * 100)}%)
+                </label>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <input
+                    type="color"
+                    value={el.bgColor}
+                    onChange={(e) => onChange({ ...el, bgColor: e.target.value })}
+                    style={{ width: 42, height: 36, border: 0, cursor: 'pointer' }}
+                  />
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={el.bgOpacity ?? 1}
+                    onChange={(e) => onChange({ ...el, bgOpacity: Number(e.target.value) })}
+                    style={{ flex: 1 }}
+                    title="בהירות / שקיפות צבע הרקע"
+                  />
+                </div>
               </div>
               <div>
                 <label className="wts-label" style={{ marginTop: 0 }}>צבע טקסט</label>
@@ -1314,35 +1328,61 @@ export const PageBuilderPanel: React.FC<Props> = ({
       case 'inner_section': {
         if (isChild) return null;
         const inner = el as BuilderInnerSectionElement;
+        const bgPct = Math.round((inner.backgroundOpacity ?? 1) * 100);
         return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="wts-grid-4">
-              <select
-                className="wts-input"
-                value={inner.columns}
-                onChange={(e) => onChange({ ...inner, columns: Number(e.target.value) as 1 | 2 | 3 })}
-              >
-                <option value={1}>עמודה 1</option>
-                <option value={2}>2 עמודות</option>
-                <option value={3}>3 עמודות</option>
-              </select>
-              <input
-                type="color"
-                value={inner.backgroundColor}
-                onChange={(e) => onChange({ ...inner, backgroundColor: e.target.value })}
-                style={{ width: '100%', height: 38, border: 0 }}
-                title="רקע אזור פנימי"
-              />
-              <input
-                type="color"
-                value={inner.borderColor}
-                onChange={(e) => onChange({ ...inner, borderColor: e.target.value })}
-                style={{ width: '100%', height: 38, border: 0 }}
-                title="צבע מסגרת"
-              />
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>עמודות באזור הפנימי</label>
+                <select
+                  className="wts-input"
+                  value={inner.columns}
+                  onChange={(e) => onChange({ ...inner, columns: Number(e.target.value) as 1 | 2 | 3 })}
+                >
+                  <option value={1}>עמודה 1</option>
+                  <option value={2}>2 עמודות</option>
+                  <option value={3}>3 עמודות</option>
+                </select>
+              </div>
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>צבע רקע אזור פנימי</label>
+                <input
+                  type="color"
+                  value={inner.backgroundColor}
+                  onChange={(e) => onChange({ ...inner, backgroundColor: e.target.value })}
+                  style={{ width: '100%', height: 38, border: 0, cursor: 'pointer' }}
+                />
+              </div>
               <div>
                 <label className="wts-label" style={{ marginTop: 0 }}>
-                  פינות: {inner.borderRadiusPx}px · ריווח: {inner.paddingPx}px
+                  בהירות / שקיפות רקע: {bgPct}%
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={inner.backgroundOpacity ?? 1}
+                  onChange={(e) =>
+                    onChange({ ...inner, backgroundOpacity: Number(e.target.value) })
+                  }
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>צבע מסגרת</label>
+                <input
+                  type="color"
+                  value={inner.borderColor}
+                  onChange={(e) => onChange({ ...inner, borderColor: e.target.value })}
+                  style={{ width: '100%', height: 38, border: 0, cursor: 'pointer' }}
+                />
+              </div>
+            </div>
+            <div className="wts-grid-2">
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>
+                  עיגול פינות: {inner.borderRadiusPx}px
                 </label>
                 <input
                   type="range"
@@ -1350,6 +1390,20 @@ export const PageBuilderPanel: React.FC<Props> = ({
                   max={24}
                   value={inner.borderRadiusPx}
                   onChange={(e) => onChange({ ...inner, borderRadiusPx: Number(e.target.value) })}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>
+                  ריווח פנימי (Padding): {inner.paddingPx}px
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={48}
+                  step={2}
+                  value={inner.paddingPx}
+                  onChange={(e) => onChange({ ...inner, paddingPx: Number(e.target.value) })}
                   style={{ width: '100%' }}
                 />
               </div>
@@ -1954,13 +2008,29 @@ export const PageBuilderPanel: React.FC<Props> = ({
               {/* Section Visual Settings (Background, Columns, Width, Padding) */}
               <div className="wts-grid-4" style={{ marginTop: 10 }}>
                 <div>
-                  <label className="wts-label">רקע אזור</label>
-                  <input
-                    type="color"
-                    value={sec.backgroundColor}
-                    onChange={(e) => updateSection(sec.id, { backgroundColor: e.target.value })}
-                    style={{ width: '100%', height: 36, border: 0 }}
-                  />
+                  <label className="wts-label">
+                    צבע רקע אזור ({Math.round((sec.backgroundOpacity ?? 1) * 100)}%)
+                  </label>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <input
+                      type="color"
+                      value={sec.backgroundColor}
+                      onChange={(e) => updateSection(sec.id, { backgroundColor: e.target.value })}
+                      style={{ width: 42, height: 36, border: 0, cursor: 'pointer' }}
+                    />
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={sec.backgroundOpacity ?? 1}
+                      onChange={(e) =>
+                        updateSection(sec.id, { backgroundOpacity: Number(e.target.value) })
+                      }
+                      style={{ flex: 1 }}
+                      title="בהירות / שקיפות צבע הרקע"
+                    />
+                  </div>
                 </div>
                 <div>
                   <label className="wts-label">עמודות באזור</label>
