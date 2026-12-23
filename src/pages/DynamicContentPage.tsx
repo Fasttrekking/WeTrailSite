@@ -88,7 +88,113 @@ export const DynamicContentPage: React.FC = () => {
         </div>
       );
     }
-    return <BuilderRenderer sections={customBuilderPage.sections} isStandalonePage />;
+    const firstSec = customBuilderPage.sections[0];
+    const firstSecOnlyHeaderEls =
+      Boolean(firstSec) &&
+      firstSec.elements.every((e) => e.type === 'heading' || e.type === 'text' || e.type === 'spacer');
+    const firstSecIsHeader =
+      firstSecOnlyHeaderEls &&
+      (firstSec.name.includes('כותרת') || firstSec.backgroundColor.toLowerCase() === '#100836');
+
+    const heroHeadingEl = firstSecIsHeader
+      ? firstSec.elements.find((e) => e.type === 'heading')
+      : undefined;
+    const heroSubtitleEls = firstSecIsHeader
+      ? firstSec.elements.filter((e) => e.type === 'text')
+      : [];
+    const remainingSections = firstSecIsHeader
+      ? customBuilderPage.sections.slice(1)
+      : customBuilderPage.sections;
+
+    const backTo =
+      matched?.postType === 'mec-events'
+        ? '/calendar/'
+        : matched?.postType === 'post'
+          ? '/articles/'
+          : '/';
+    const backLabel =
+      matched?.postType === 'mec-events'
+        ? 'חזרה ללוח האירועים'
+        : matched?.postType === 'post'
+          ? 'חזרה לכל הפוסטים'
+          : 'חזרה לדף הבית';
+
+    const displayTitle =
+      heroHeadingEl && heroHeadingEl.type === 'heading'
+        ? heroHeadingEl.text
+        : customBuilderPage.title;
+
+    return (
+      <div>
+        <PageHeroBanner
+          videoUrlOverride={firstSecIsHeader ? firstSec.backgroundVideoUrl : undefined}
+          overlayOpacityOverride={firstSecIsHeader ? firstSec.backgroundVideoOverlay : undefined}
+          backgroundColor={firstSecIsHeader ? firstSec.backgroundColor : undefined}
+        >
+          <Link
+            to={backTo}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              color: '#ffd9cf',
+              fontSize: 14,
+              fontWeight: 700,
+              marginBottom: 12,
+            }}
+          >
+            <ArrowRight size={15} />
+            {backLabel}
+          </Link>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+            <span className="wts-chip" style={{ background: 'rgba(226,112,86,0.24)', color: '#ffd9cf' }}>
+              {matched?.postType === 'mec-events'
+                ? 'שישיטרייל / אירוע WeTrail'
+                : matched?.postType === 'post'
+                  ? 'פוסט / מחנה WeTrail'
+                  : 'WeTrail'}
+            </span>
+            {(customBuilderPage.categories || []).slice(0, 3).map((cat) => (
+              <span
+                key={cat}
+                className="wts-chip"
+                style={{ background: 'rgba(255,255,255,0.14)', color: '#fff' }}
+              >
+                {cat}
+              </span>
+            ))}
+          </div>
+          <AnimatedHeading
+            as="h1"
+            style={
+              heroHeadingEl && heroHeadingEl.type === 'heading'
+                ? { color: heroHeadingEl.color, textAlign: heroHeadingEl.align }
+                : undefined
+            }
+          >
+            {displayTitle}
+          </AnimatedHeading>
+          {heroSubtitleEls.map((sub) =>
+            sub.type === 'text' ? (
+              <p
+                key={sub.id}
+                style={{
+                  margin: '8px 0 0',
+                  color: sub.color || '#d6d2ec',
+                  fontSize: `${sub.fontSizePx || 16}px`,
+                  textAlign: sub.align,
+                  whiteSpace: 'pre-wrap',
+                }}
+              >
+                {sub.content}
+              </p>
+            ) : null
+          )}
+        </PageHeroBanner>
+
+        <BuilderRenderer sections={remainingSections} />
+      </div>
+    );
   }
 
   if (loading) {

@@ -157,7 +157,56 @@ export const CoachesPage: React.FC = () => {
   }, [customBuilderPage?.title]);
 
   if (customBuilderPage) {
-    return <BuilderRenderer sections={customBuilderPage.sections} isStandalonePage />;
+    const firstSec = customBuilderPage.sections[0];
+    const firstSecIsHeader =
+      Boolean(firstSec) &&
+      (firstSec.name.includes('כותרת') || firstSec.backgroundColor.toLowerCase() === '#100836');
+    const heroHeadingEl = firstSecIsHeader
+      ? firstSec.elements.find((e) => e.type === 'heading')
+      : undefined;
+    const heroSubtitleEls = firstSecIsHeader
+      ? firstSec.elements.filter((e) => e.type === 'text')
+      : [];
+    const remainingSections = firstSecIsHeader
+      ? customBuilderPage.sections.slice(1)
+      : customBuilderPage.sections;
+
+    return (
+      <div>
+        <PageHeroBanner
+          videoUrlOverride={firstSecIsHeader ? firstSec.backgroundVideoUrl : undefined}
+          overlayOpacityOverride={firstSecIsHeader ? firstSec.backgroundVideoOverlay : undefined}
+          backgroundColor={firstSecIsHeader ? firstSec.backgroundColor : undefined}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+            <Link to="/" style={{ color: '#ffd9cf', fontSize: 14, fontWeight: 700 }}>
+              חזרה לדף הבית
+            </Link>
+            <span style={{ color: '#9e97be' }}>/</span>
+            <Link to="/about/" style={{ color: '#ffd9cf', fontSize: 14, fontWeight: 700 }}>
+              אודות
+            </Link>
+            <span style={{ color: '#9e97be' }}>/</span>
+            <span className="wts-chip" style={{ background: 'rgba(226,112,86,0.28)', color: '#ffd9cf' }}>
+              <Users size={13} /> צוות המאמנים
+            </span>
+          </div>
+          <AnimatedHeading as="h1">
+            {heroHeadingEl && heroHeadingEl.type === 'heading'
+              ? heroHeadingEl.text
+              : customBuilderPage.title}
+          </AnimatedHeading>
+          {heroSubtitleEls.map((sub) =>
+            sub.type === 'text' ? (
+              <p key={sub.id} style={{ margin: '8px 0 0', maxWidth: 680, color: sub.color || '#d6d2ec', fontSize: 17 }}>
+                {sub.content}
+              </p>
+            ) : null
+          )}
+        </PageHeroBanner>
+        <BuilderRenderer sections={remainingSections} />
+      </div>
+    );
   }
 
   const coaches = getCoachItems().filter((c) => canViewItem(c));

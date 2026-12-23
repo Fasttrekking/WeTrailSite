@@ -194,9 +194,19 @@ export const HeroVideoLayer: React.FC<{
  */
 export const PageHeroBanner: React.FC<{
   routePath?: string;
+  videoUrlOverride?: string;
+  overlayOpacityOverride?: number;
+  backgroundColor?: string;
   children: React.ReactNode;
   style?: React.CSSProperties;
-}> = ({ routePath, children, style }) => {
+}> = ({
+  routePath,
+  videoUrlOverride,
+  overlayOpacityOverride,
+  backgroundColor,
+  children,
+  style,
+}) => {
   const { pathname } = useLocation();
   const { config } = useSiteConfig();
 
@@ -205,19 +215,26 @@ export const PageHeroBanner: React.FC<{
   const matchedEntry = Object.entries(pageVideos).find(
     ([route]) => normalizeHeroRoute(route) === normCurrent
   );
-  const activeVideoUrl = (matchedEntry?.[1] || config.hero.defaultInnerVideoUrl || '').trim();
+  const activeVideoUrl = (
+    videoUrlOverride ||
+    matchedEntry?.[1] ||
+    config.hero.defaultInnerVideoUrl ||
+    ''
+  ).trim();
   const hasVideo = hasSupportedHeroVideo(activeVideoUrl);
+  const overlayOp = overlayOpacityOverride ?? config.hero.overlayOpacity;
 
   return (
     <section
       className="wts-page-hero"
       style={{
-        ...(hasVideo ? { minHeight: 320, display: 'flex', alignItems: 'center' } : {}),
+        ...(backgroundColor ? { background: backgroundColor } : {}),
+        ...(hasVideo ? { minHeight: 340, display: 'flex', alignItems: 'center' } : {}),
         ...style,
       }}
     >
       {hasVideo ? (
-        <HeroVideoLayer videoUrl={activeVideoUrl} overlayOpacity={config.hero.overlayOpacity} />
+        <HeroVideoLayer videoUrl={activeVideoUrl} overlayOpacity={overlayOp} />
       ) : null}
       <div className="wts-container" style={{ position: 'relative', zIndex: 2, width: '100%' }}>
         {children}

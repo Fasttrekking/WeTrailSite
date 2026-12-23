@@ -240,6 +240,7 @@ export const BuilderRenderer: React.FC<{
             style={{
               position: 'relative',
               overflow: hasBgVideo ? 'hidden' : undefined,
+              minHeight: hasBgVideo ? 280 : undefined,
               backgroundColor: sec.backgroundColor,
               backgroundImage:
                 !hasBgVideo && sec.backgroundImage ? `url(${sec.backgroundImage})` : undefined,
