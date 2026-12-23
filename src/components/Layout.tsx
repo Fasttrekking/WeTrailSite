@@ -93,6 +93,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           </nav>
 
           <div className="wts-header-actions">
+            <Link to="/studio" className="wts-btn wts-btn--outline" style={{ borderColor: '#e27056', color: '#ffd9cf' }}>
+              <Sliders size={15} /> {isAdmin ? 'ניהול ועיצוב (אדמין)' : 'עיצוב וניהול'}
+            </Link>
             <Link to="/2joinus/" className="wts-btn">
               להצטרפות למועדון
             </Link>
@@ -106,14 +109,24 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             </a>
           </div>
 
-          <button
-            type="button"
-            className="wts-mobile-toggle"
-            aria-label="תפריט"
-            onClick={() => setMenuOpen((v) => !v)}
-          >
-            {menuOpen ? <X size={22} /> : <Menu size={22} />}
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Link
+              to="/studio"
+              className="wts-mobile-toggle"
+              aria-label="ניהול ועיצוב"
+              style={{ gap: 5, fontSize: 12.5, fontWeight: 700, padding: '7px 10px', color: '#ffd9cf' }}
+            >
+              <Sliders size={15} /> עיצוב
+            </Link>
+            <button
+              type="button"
+              className="wts-mobile-toggle"
+              aria-label="תפריט"
+              onClick={() => setMenuOpen((v) => !v)}
+            >
+              {menuOpen ? <X size={22} /> : <Menu size={22} />}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -158,6 +171,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <Link to="/wetrail-2026-27-season-events/">אירועי עונת 2026/27</Link>
               <Link to="/articles/">מאמרים, טיפים ומחנות</Link>
               <Link to="/search">חיפוש מידע באתר</Link>
+              <Link to="/studio" style={{ color: '#e27056', fontWeight: 800 }}>
+                🎨 ניהול ועיצוב האתר (Studio)
+              </Link>
               <Link to="/שאלות-נפוצות-ריצת-שטח-והרים/">שאלות נפוצות · ריצת שטח והרים</Link>
               <Link to="/מדיניות-פרטיות/">מדיניות פרטיות</Link>
               <div style={{ display: 'flex', gap: 14, marginTop: 10, color: '#d6d2ec' }}>
