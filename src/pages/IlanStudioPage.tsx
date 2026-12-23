@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Copy,
   ExternalLink,
@@ -33,6 +33,7 @@ import { hasSupabaseConfig } from '../services/supabase';
 import { AnimatedHeading } from '../components/AnimatedHeading';
 import { PageBuilderPanel } from '../components/PageBuilderPanel';
 import { convertSiteDetailToBuilderPage } from '../utils/convertItemToBuilder';
+import { cloneSectionsWithFreshIds, uid } from '../data/builderTemplates';
 
 const siteIndex = rawIndex as SiteIndexItem[];
 
@@ -52,9 +53,11 @@ export const IlanStudioPage: React.FC = () => {
     getItemAllCategories,
   } = useSiteConfig();
 
+  const [searchParams, setSearchParams] = useSearchParams();
   const [draft, setDraft] = useState<SiteDesignConfig>(config);
   const [studioTab, setStudioTab] = useState<StudioTab>('builder');
   const [builderJumpPageId, setBuilderJumpPageId] = useState<string | null>(null);
+  const [handledParamKey, setHandledParamKey] = useState<string>('');
   const [toast, setToast] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -97,6 +100,97 @@ export const IlanStudioPage: React.FC = () => {
   React.useEffect(() => {
     setDraft(config);
   }, [config]);
+
+  // Contextual "Edit This Page" / "Duplicate This Page" / "Edit Homepage" deep-link handler
+  React.useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    const editRoute = searchParams.get('edit');
+    const dupRoute = searchParams.get('duplicate');
+    const paramKey = `${tabParam || ''}|${editRoute || ''}|${dupRoute || ''}`;
+    if (!paramKey || paramKey === '||' || paramKey === handledParamKey) return;
+    setHandledParamKey(paramKey);
+
+    if (tabParam === 'design') {
+      setStudioTab('design');
+      return;
+    }
+
+    const targetRoute = editRoute || dupRoute;
+    const mode: 'edit_existing' | 'duplicate' = dupRoute ? 'duplicate' : 'edit_existing';
+    if (!targetRoute) return;
+
+    const norm = (raw: string) => {
+      let s = raw;
+      try {
+        s = decodeURIComponent(s);
+      } catch {
+        // keep
+      }
+      return (s.replace(/\/+$/, '') || '/').toLowerCase();
+    };
+
+    const normTarget = norm(targetRoute);
+
+    // 1. Check if already in builderPages
+    const existingBuilder = config.builderPages.find(
+      (p) => p.slug !== '__home__' && norm(`/${p.slug}/`) === normTarget
+    );
+    if (existingBuilder) {
+      if (mode === 'edit_existing') {
+        setBuilderJumpPageId(existingBuilder.id);
+        setStudioTab('builder');
+        showToast(`נפתח "${existingBuilder.title}" לעריכה!`);
+        setSearchParams({}, { replace: true });
+        return;
+      }
+      // Duplicate an existing custom builder page!
+      const dupPage = {
+        ...existingBuilder,
+        id: uid('bp'),
+        title: `${existingBuilder.title} (עותק לעריכה)`,
+        slug: `${existingBuilder.slug.replace(/^events\//, '')}-copy-${Date.now().toString(36).slice(-3)}`,
+        sections: cloneSectionsWithFreshIds(existingBuilder.sections),
+        updatedAt: new Date().toISOString(),
+      };
+      setDraft((prev) => ({ ...prev, builderPages: [...prev.builderPages, dupPage] }));
+      setBuilderJumpPageId(dupPage.id);
+      setStudioTab('builder');
+      showToast(`שוכפל "${existingBuilder.title}" לעותק חדש בבונה העמודים!`);
+      setSearchParams({}, { replace: true });
+      return;
+    }
+
+    // 2. Look up in the 357 existing WordPress items and convert directly into Page Builder!
+    const matchedItem = siteIndex.find((item) => norm(item.routePath) === normTarget);
+    if (matchedItem) {
+      fetch(`/content/${matchedItem.contentFile}`)
+        .then((r) => r.json())
+        .then((detail: SiteDetailItem) => {
+          const converted = convertSiteDetailToBuilderPage(detail, mode);
+          let targetId = converted.id;
+          setDraft((prev) => {
+            const already =
+              mode === 'edit_existing'
+                ? prev.builderPages.find((p) => norm(`/${p.slug}/`) === norm(`/${converted.slug}/`))
+                : undefined;
+            if (already) {
+              targetId = already.id;
+              return prev;
+            }
+            return { ...prev, builderPages: [...prev.builderPages, converted] };
+          });
+          setBuilderJumpPageId(targetId);
+          setStudioTab('builder');
+          showToast(
+            mode === 'duplicate'
+              ? `שוכפל "${matchedItem.title}" לעותק חדש בבונה העמודים!`
+              : `נפתח "${matchedItem.title}" לעריכה ישירה — עדכני ולחצי שמירה ופרסום!`
+          );
+          setSearchParams({}, { replace: true });
+        })
+        .catch(() => showToast('לא ניתן היה לטעון את העמוד לעריכה'));
+    }
+  }, [searchParams, config.builderPages, handledParamKey, setSearchParams]);
 
   const handleSave = async () => {
     setSaving(true);

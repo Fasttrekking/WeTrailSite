@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, Search, Sliders, Smartphone, X } from 'lucide-react';
+import { Copy, Menu, Pencil, Search, Sliders, Smartphone, X } from 'lucide-react';
 import { useSiteConfig } from '../context/SiteConfigContext';
+import { hasSupabaseConfig } from '../services/supabase';
 
 export const APP_URL = 'https://we-trail-app.vercel.app';
 
@@ -11,6 +12,32 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const [searchTerm, setSearchTerm] = useState('');
   const { pathname } = useLocation();
   const navigate = useNavigate();
+
+  const canShowEditBar = !hasSupabaseConfig || isAdmin;
+  const isStudio = pathname.startsWith('/studio');
+  const isHome = pathname === '/' || pathname === '';
+  const isSpecialRoute =
+    isStudio ||
+    isHome ||
+    pathname.startsWith('/calendar') ||
+    pathname.startsWith('/articles') ||
+    pathname.startsWith('/search');
+
+  const editCurrentHref = isHome
+    ? '/studio?tab=design'
+    : !isSpecialRoute
+      ? `/studio?edit=${encodeURIComponent(pathname)}`
+      : '/studio';
+
+  const duplicateCurrentHref = !isSpecialRoute
+    ? `/studio?duplicate=${encodeURIComponent(pathname)}`
+    : null;
+
+  const editCurrentLabel = isHome
+    ? 'עריכת דף הבית'
+    : !isSpecialRoute
+      ? 'עריכת עמוד זה'
+      : 'עיצוב וניהול';
 
   const navLinks = [
     { to: '/', label: 'דף הבית' },
@@ -93,8 +120,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           </nav>
 
           <div className="wts-header-actions">
-            <Link to="/studio" className="wts-btn wts-btn--outline" style={{ borderColor: '#e27056', color: '#ffd9cf' }}>
-              <Sliders size={15} /> {isAdmin ? 'ניהול ועיצוב (אדמין)' : 'עיצוב וניהול'}
+            <Link to={editCurrentHref} className="wts-btn wts-btn--outline" style={{ borderColor: '#e27056', color: '#ffd9cf' }}>
+              <Pencil size={14} /> {editCurrentLabel}
             </Link>
             <Link to="/2joinus/" className="wts-btn">
               להצטרפות למועדון
@@ -111,12 +138,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Link
-              to="/studio"
+              to={editCurrentHref}
               className="wts-mobile-toggle"
-              aria-label="ניהול ועיצוב"
+              aria-label={editCurrentLabel}
               style={{ gap: 5, fontSize: 12.5, fontWeight: 700, padding: '7px 10px', color: '#ffd9cf' }}
             >
-              <Sliders size={15} /> עיצוב
+              <Pencil size={14} /> {isHome ? 'עיצוב' : !isSpecialRoute ? 'ערוך דף' : 'עיצוב'}
             </Link>
             <button
               type="button"
@@ -131,6 +158,50 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       </header>
 
       <main style={{ flex: 1 }}>{children}</main>
+
+      {/* Floating Contextual Admin Edit Bar (like WordPress "Edit with Elementor" on every page!) */}
+      {canShowEditBar && !isStudio ? (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 18,
+            right: 18,
+            zIndex: 150,
+            display: 'flex',
+            gap: 8,
+            flexWrap: 'wrap',
+            background: 'rgba(16, 8, 54, 0.96)',
+            padding: '8px 10px',
+            border: '1.5px solid #e27056',
+            boxShadow: '0 10px 28px rgba(0,0,0,0.32)',
+          }}
+        >
+          <Link
+            to={editCurrentHref}
+            className="wts-btn"
+            style={{ padding: '7px 14px', fontSize: 13 }}
+          >
+            <Pencil size={14} /> {editCurrentLabel}
+          </Link>
+          {duplicateCurrentHref ? (
+            <Link
+              to={duplicateCurrentHref}
+              className="wts-btn wts-btn--outline"
+              style={{ padding: '7px 12px', fontSize: 13 }}
+            >
+              <Copy size={14} /> שכפול עמוד זה
+            </Link>
+          ) : null}
+          <Link
+            to="/studio"
+            className="wts-btn wts-btn--outline"
+            style={{ padding: '7px 10px', fontSize: 12.5 }}
+            title="פתיחת סטודיו העיצוב והארכיון"
+          >
+            <Sliders size={14} /> סטודיו
+          </Link>
+        </div>
+      ) : null}
 
       <footer className="wts-footer">
         <div className="wts-container">

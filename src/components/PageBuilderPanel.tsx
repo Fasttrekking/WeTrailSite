@@ -114,9 +114,12 @@ export const PageBuilderPanel: React.FC<Props> = ({
   React.useEffect(() => {
     if (externalSelectedPageId) {
       setActivePageId(externalSelectedPageId);
+      const target = pages.find((p) => p.id === externalSelectedPageId);
+      const firstEl = target?.sections?.[0]?.elements?.[0];
+      if (firstEl) setExpandedElId(firstEl.id);
       onClearExternalPageId?.();
     }
-  }, [externalSelectedPageId, onClearExternalPageId]);
+  }, [externalSelectedPageId, onClearExternalPageId, pages]);
 
   const activePage = pages.find((p) => p.id === activePageId) || pages[0];
 

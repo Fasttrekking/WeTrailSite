@@ -9,14 +9,12 @@ export function convertSiteDetailToBuilderPage(
   const isDup = mode === 'duplicate';
   const cleanTitle = isDup ? `${detail.title} (עותק לעריכה)` : detail.title;
   const baseSlug = (detail.slug || `page-${detail.id}`).replace(/^\/+|\/+$/g, '');
-  const cleanSlug =
-    detail.postType === 'mec-events'
-      ? isDup
-        ? `${baseSlug}-new-${Date.now().toString(36).slice(-3)}`
-        : `events/${baseSlug}`
-      : isDup
-        ? `${baseSlug}-copy-${Date.now().toString(36).slice(-3)}`
-        : baseSlug;
+  const exactRouteSlug = (detail.routePath || '').replace(/^\/+|\/+$/g, '');
+  const cleanSlug = isDup
+    ? detail.postType === 'mec-events'
+      ? `${baseSlug}-new-${Date.now().toString(36).slice(-3)}`
+      : `${baseSlug}-copy-${Date.now().toString(36).slice(-3)}`
+    : exactRouteSlug || (detail.postType === 'mec-events' ? `events/${baseSlug}` : baseSlug);
 
   // Section 1: Hero / Header with Title + Cover Image
   const heroElements: BuilderElement[] = [
