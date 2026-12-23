@@ -1,25 +1,111 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Copy, ExternalLink, FileText, MapPin, Search, Smartphone } from 'lucide-react';
+import {
+  Copy,
+  ExternalLink,
+  FileText,
+  Lock,
+  LogOut,
+  MapPin,
+  Palette,
+  Plus,
+  RotateCcw,
+  Save,
+  Search,
+  ShieldCheck,
+  Smartphone,
+  Tag,
+  Trash2,
+} from 'lucide-react';
 import rawIndex from '../data/siteIndex.json';
-import type { SiteDetailItem, SiteIndexItem } from '../types/site';
+import type {
+  GpxAccessPolicy,
+  HeadingAnimationType,
+  ItemAccessLevel,
+  SectionBoxStyle,
+  SiteDesignConfig,
+  SiteDetailItem,
+  SiteIndexItem,
+} from '../types/site';
 import { APP_URL } from '../components/Layout';
+import { useSiteConfig } from '../context/SiteConfigContext';
+import { hasSupabaseConfig } from '../services/supabase';
+import { AnimatedHeading } from '../components/AnimatedHeading';
 
 const siteIndex = rawIndex as SiteIndexItem[];
 
+type StudioTab = 'design' | 'gpx_search' | 'categories' | 'archive';
+
 export const IlanStudioPage: React.FC = () => {
+  const {
+    config,
+    saveConfig,
+    resetConfig,
+    authUser,
+    isAdmin,
+    sendLoginOtp,
+    verifyLoginOtp,
+    logoutSite,
+    getItemAccessLevel,
+    getItemAllCategories,
+  } = useSiteConfig();
+
+  const [draft, setDraft] = useState<SiteDesignConfig>(config);
+  const [studioTab, setStudioTab] = useState<StudioTab>('design');
+  const [toast, setToast] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  // Admin Supabase OTP login inside /studio
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginCode, setLoginCode] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+
+  // Per-route animation override inputs
+  const [overrideRoute, setOverrideRoute] = useState('/about/');
+  const [overrideAnim, setOverrideAnim] = useState<HeadingAnimationType>('slide_up');
+
+  // Custom category creator
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [catSearch, setCatSearch] = useState('');
+
+  // Archive tab state
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'mec-events' | 'post' | 'page' | 'e-landing-page' | 'draft'>('all');
   const [selectedDetail, setSelectedDetail] = useState<SiteDetailItem | null>(null);
   const [loadingId, setLoadingId] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast((c) => (c === msg ? null : c)), 3200);
+    window.setTimeout(() => setToast((c) => (c === msg ? null : c)), 4000);
   };
 
-  const filtered = useMemo(() => {
+  // All available categories & tags across the site (for Recent Posts dropdown)
+  const allTaxonomies = useMemo(() => {
+    const s = new Set<string>(draft.customCategories);
+    siteIndex.forEach((i) => {
+      (i.categories || []).forEach((c) => c && c !== 'Uncategorized' && s.add(c));
+      (i.tags || []).forEach((t) => t && s.add(t));
+    });
+    return [...s].sort();
+  }, [draft.customCategories]);
+
+  // Keep draft synced when remote Supabase config loads
+  React.useEffect(() => {
+    setDraft(config);
+  }, [config]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    const res = await saveConfig(draft);
+    setSaving(false);
+    showToast(res.message);
+  };
+
+  // Security gate: when Supabase is connected in production, require Admin login to edit/view GPX archive!
+  const canAccessStudio = !hasSupabaseConfig || isAdmin;
+
+  const filteredArchive = useMemo(() => {
     const q = query.trim().toLowerCase();
     return siteIndex.filter((item) => {
       if (filter === 'draft') {
@@ -35,6 +121,17 @@ export const IlanStudioPage: React.FC = () => {
       );
     });
   }, [query, filter]);
+
+  const filteredCategoryItems = useMemo(() => {
+    const q = catSearch.trim().toLowerCase();
+    return siteIndex
+      .filter((i) => i.status === 'publish')
+      .filter((i) => {
+        if (!q) return true;
+        return i.title.toLowerCase().includes(q) || i.routePath.toLowerCase().includes(q);
+      })
+      .slice(0, 50);
+  }, [catSearch]);
 
   const loadDetail = async (item: SiteIndexItem): Promise<SiteDetailItem | null> => {
     setLoadingId(item.id);
@@ -66,18 +163,11 @@ export const IlanStudioPage: React.FC = () => {
     const detail = selectedDetail?.id === item.id ? selectedDetail : await loadDetail(item);
     if (!detail) return;
     const lines = [`אירוע: ${detail.title}`];
-    if (detail.extractedLinks.wazeUrls.length) {
-      lines.push(`Waze:\n${detail.extractedLinks.wazeUrls.join('\n')}`);
-    }
-    if (detail.extractedLinks.allTrailsUrls.length) {
+    if (detail.extractedLinks.wazeUrls.length) lines.push(`Waze:\n${detail.extractedLinks.wazeUrls.join('\n')}`);
+    if (detail.extractedLinks.allTrailsUrls.length)
       lines.push(`AllTrails:\n${detail.extractedLinks.allTrailsUrls.join('\n')}`);
-    }
-    if (detail.extractedLinks.gpxUrls.length) {
-      lines.push(`GPX:\n${detail.extractedLinks.gpxUrls.join('\n')}`);
-    }
-    if (detail.extractedLinks.upayUrls.length) {
-      lines.push(`UPay:\n${detail.extractedLinks.upayUrls.join('\n')}`);
-    }
+    if (detail.extractedLinks.gpxUrls.length) lines.push(`GPX:\n${detail.extractedLinks.gpxUrls.join('\n')}`);
+    if (detail.extractedLinks.upayUrls.length) lines.push(`UPay:\n${detail.extractedLinks.upayUrls.join('\n')}`);
     if (lines.length === 1) {
       showToast('אין קישורי Waze / AllTrails / GPX בפריט זה');
       return;
@@ -90,228 +180,1296 @@ export const IlanStudioPage: React.FC = () => {
     }
   };
 
+  const renderSectionStyleEditor = (
+    heading: string,
+    sectionKey: 'recentPosts' | 'recentShishi' | 'weeklyRoutes',
+    extraNode?: React.ReactNode
+  ) => {
+    const sec = draft[sectionKey];
+    const updateSec = (patch: Partial<SectionBoxStyle>) =>
+      setDraft((prev) => ({ ...prev, [sectionKey]: { ...prev[sectionKey], ...patch } }));
+
+    return (
+      <div className="wts-card" style={{ padding: 20, marginBottom: 18 }}>
+        <h3 style={{ margin: '0 0 12px', color: '#100836' }}>{heading}</h3>
+        <label className="wts-label">כותרת האזור</label>
+        <input
+          className="wts-input"
+          value={sec.title}
+          onChange={(e) => updateSec({ title: e.target.value })}
+        />
+        {extraNode}
+        <div className="wts-grid-4" style={{ marginTop: 10 }}>
+          <div>
+            <label className="wts-label">צבע פס הכותרת</label>
+            <input
+              type="color"
+              value={sec.bannerBg}
+              onChange={(e) => updateSec({ bannerBg: e.target.value })}
+              style={{ width: '100%', height: 38, border: 0, cursor: 'pointer' }}
+            />
+          </div>
+          <div>
+            <label className="wts-label">צבע רקע חיצוני לאזור (הפרדה)</label>
+            <input
+              type="color"
+              value={sec.sectionBg}
+              onChange={(e) => updateSec({ sectionBg: e.target.value })}
+              style={{ width: '100%', height: 38, border: 0, cursor: 'pointer' }}
+            />
+          </div>
+          <div>
+            <label className="wts-label">צבע רקע כרטיס / תיבה</label>
+            <input
+              type="color"
+              value={sec.cardBg}
+              onChange={(e) => updateSec({ cardBg: e.target.value })}
+              style={{ width: '100%', height: 38, border: 0, cursor: 'pointer' }}
+            />
+          </div>
+          <div>
+            <label className="wts-label">צבע מסגרת כרטיס</label>
+            <input
+              type="color"
+              value={sec.cardBorderColor}
+              onChange={(e) => updateSec({ cardBorderColor: e.target.value })}
+              style={{ width: '100%', height: 38, border: 0, cursor: 'pointer' }}
+            />
+          </div>
+        </div>
+
+        <div className="wts-grid-3" style={{ marginTop: 10 }}>
+          <div>
+            <label className="wts-label">עיגול פינות הכרטיס: {sec.cardRadiusPx}px</label>
+            <input
+              type="range"
+              min={0}
+              max={24}
+              value={sec.cardRadiusPx}
+              onChange={(e) => updateSec({ cardRadiusPx: Number(e.target.value) })}
+              style={{ width: '100%' }}
+            />
+          </div>
+          <div>
+            <label className="wts-label">מספר עמודות</label>
+            <select
+              className="wts-input"
+              value={sec.columns}
+              onChange={(e) => updateSec({ columns: Number(e.target.value) as 2 | 3 | 4 })}
+            >
+              <option value={2}>2 עמודות</option>
+              <option value={3}>3 עמודות</option>
+              <option value={4}>4 עמודות</option>
+            </select>
+          </div>
+          <div>
+            <label className="wts-label">כמות פריטים להצגה</label>
+            <select
+              className="wts-input"
+              value={sec.count}
+              onChange={(e) => updateSec({ count: Number(e.target.value) })}
+            >
+              <option value={3}>3</option>
+              <option value={6}>6</option>
+              <option value={9}>9</option>
+              <option value={12}>12</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  if (!canAccessStudio) {
+    return (
+      <div className="wts-container" style={{ padding: '64px 20px', maxWidth: 480 }}>
+        {toast ? <div className="wts-toast">{toast}</div> : null}
+        <div className="wts-card" style={{ padding: 28, background: '#100836', color: '#fff' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+            <Lock size={24} color="#e27056" />
+            <h1 style={{ margin: 0, fontSize: 24 }}>כניסת אדמין · ניהול ועיצוב האתר</h1>
+          </div>
+          <p style={{ color: '#d6d2ec', fontSize: 14 }}>
+            פאנל העיצוב, ניהול הקטגוריות וארכיון קובצי ה-GPX פתוחים למנהלי WeTrail בלבד (אותו
+            אימייל אדמין של WeTrailApp).
+          </p>
+
+          {!otpSent ? (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setAuthBusy(true);
+                const r = await sendLoginOtp(loginEmail);
+                setAuthBusy(false);
+                if (r.ok) {
+                  setOtpSent(true);
+                  showToast('נשלח קוד אימות למייל האדמין!');
+                } else {
+                  showToast(r.error || 'שגיאה בשליחת קוד');
+                }
+              }}
+            >
+              <label className="wts-label" style={{ color: '#fff' }}>
+                אימייל אדמין (או מנוי פעיל)
+              </label>
+              <input
+                type="email"
+                dir="ltr"
+                required
+                className="wts-input"
+                placeholder="ety.frisch@gmail.com"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+              />
+              <button type="submit" className="wts-btn" style={{ width: '100%', marginTop: 14 }} disabled={authBusy}>
+                <ShieldCheck size={16} /> {authBusy ? 'שולח קוד...' : 'שליחת קוד אימות למייל'}
+              </button>
+            </form>
+          ) : (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setAuthBusy(true);
+                const r = await verifyLoginOtp(loginEmail, loginCode);
+                setAuthBusy(false);
+                if (!r.ok) showToast(r.error || 'קוד שגוי');
+              }}
+            >
+              <label className="wts-label" style={{ color: '#fff' }}>
+                הקלידי את הקוד מהמייל
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                dir="ltr"
+                required
+                className="wts-input"
+                placeholder="קוד אימות"
+                value={loginCode}
+                onChange={(e) => setLoginCode(e.target.value)}
+              />
+              <button type="submit" className="wts-btn" style={{ width: '100%', marginTop: 14 }} disabled={authBusy}>
+                {authBusy ? 'מאמת...' : 'כניסה לניהול ועיצוב האתר'}
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       {toast ? <div className="wts-toast">{toast}</div> : null}
 
       <section className="wts-page-hero">
         <div className="wts-container">
-          <span className="wts-chip" style={{ background: 'rgba(226,112,86,0.24)', color: '#ffd9cf' }}>
-            ספריית ארכיון ומחזור תוכן · אילן ואתי
-          </span>
-          <h1>כל העמודים, הפוסטים ואירועי העבר ({siteIndex.length})</h1>
-          <p style={{ color: '#d6d2ec', maxWidth: 740, margin: 0 }}>
-            חיפוש מהיר בכל הארכיון ההיסטורי של WeTrail — להעתקת טקסטים, מחזור פוסטים, ושליפת
-            קישורי Waze, AllTrails ו-GPX של מסלולי עבר בלחיצה אחת.
-          </p>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+            <div>
+              <span className="wts-chip" style={{ background: 'rgba(226,112,86,0.24)', color: '#ffd9cf' }}>
+                ניהול ועיצוב עצמי · WeTrailSite Studio
+              </span>
+              <AnimatedHeading as="h1">עיצוב האתר, הרשאות GPX וארכיון אילן</AnimatedHeading>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className="wts-btn" onClick={handleSave} disabled={saving}>
+                <Save size={16} /> {saving ? 'שומר...' : 'שמירת כל השינויים'}
+              </button>
+              <Link to="/" className="wts-btn wts-btn--outline">
+                צפייה בדף הבית
+              </Link>
+              {authUser ? (
+                <button type="button" className="wts-btn wts-btn--outline" onClick={logoutSite}>
+                  <LogOut size={15} /> יציאה ({authUser.name})
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          {!hasSupabaseConfig ? (
+            <div
+              style={{
+                marginTop: 14,
+                padding: '10px 14px',
+                background: 'rgba(226,112,86,0.2)',
+                border: '1px solid rgba(226,112,86,0.5)',
+                fontSize: 13,
+                color: '#ffe5dc',
+              }}
+            >
+              💡 כרגע האתר במצב תצוגה מקדימה (שינויים נשמרים בדפדפן שלך). כדי שהעיצוב, ההרשאות
+              והגנת האדמין יישמרו לכל הגולשים — הוסיפי ב-Vercel של <code>WeTrailSite</code> את שני
+              המשתנים <code>VITE_SUPABASE_URL</code> ו-<code>VITE_SUPABASE_ANON_KEY</code> (זהים ל-WeTrailApp).
+            </div>
+          ) : null}
         </div>
       </section>
 
-      <section className="wts-section">
+      <section className="wts-section" style={{ paddingTop: 28 }}>
         <div className="wts-container">
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-            <div style={{ position: 'relative', flex: '1 1 320px' }}>
-              <Search
-                size={18}
-                style={{ position: 'absolute', right: 14, top: 14, color: '#4b476a' }}
-              />
-              <input
-                className="wts-input"
-                style={{ paddingRight: 40 }}
-                placeholder="חיפוש לפי שם אירוע, מסלול, פוסט או כתובת URL..."
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </div>
-            <a href={APP_URL} target="_blank" rel="noopener noreferrer" className="wts-btn">
-              <Smartphone size={16} /> פתיחת פאנל הניהול של WeTrailApp
-            </a>
-          </div>
-
-          <div className="wts-pills">
+          <div className="wts-pills" style={{ marginTop: 0 }}>
             {[
-              { id: 'all' as const, label: `הכול (${siteIndex.length})` },
-              {
-                id: 'mec-events' as const,
-                label: `אירועי עבר (${siteIndex.filter((i) => i.postType === 'mec-events').length})`,
-              },
-              {
-                id: 'post' as const,
-                label: `פוסטים ומחנות (${siteIndex.filter((i) => i.postType === 'post').length})`,
-              },
-              {
-                id: 'page' as const,
-                label: `עמודים (${siteIndex.filter((i) => i.postType === 'page').length})`,
-              },
-              {
-                id: 'e-landing-page' as const,
-                label: `דפי נחיתה (${siteIndex.filter((i) => i.postType === 'e-landing-page').length})`,
-              },
-              {
-                id: 'draft' as const,
-                label: `טיוטות / פרטי (${siteIndex.filter((i) => i.status !== 'publish').length})`,
-              },
-            ].map((f) => (
+              { id: 'design' as const, label: '🎨 עיצוב, Hero, כפתורים ואזורים', icon: Palette },
+              { id: 'gpx_search' as const, label: '🔒 גישת GPX למכירה/מנויים + חיפוש', icon: Lock },
+              { id: 'categories' as const, label: '🏷️ קטגוריות והרשאות עמודים ופוסטים', icon: Tag },
+              { id: 'archive' as const, label: `📋 ארכיון אילן לשכפול (${siteIndex.length})`, icon: FileText },
+            ].map((t) => (
               <button
-                key={f.id}
+                key={t.id}
                 type="button"
-                className={`wts-pill ${filter === f.id ? 'active' : ''}`}
-                onClick={() => setFilter(f.id)}
+                className={`wts-pill ${studioTab === t.id ? 'active' : ''}`}
+                onClick={() => setStudioTab(t.id)}
               >
-                {f.label}
+                {t.label}
               </button>
             ))}
           </div>
 
-          {/* Selected Detail Quick Copy Panel */}
-          {selectedDetail ? (
-            <div
-              className="wts-card"
-              style={{
-                padding: 20,
-                marginBottom: 24,
-                borderColor: '#e27056',
-                borderWidth: 2,
-                background: '#fdf1ed',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-                <div>
-                  <h3 style={{ margin: '0 0 4px', color: '#100836' }}>{selectedDetail.title}</h3>
-                  <div className="wts-card-meta" dir="ltr" style={{ textAlign: 'right' }}>
-                    {selectedDetail.routePath} · {selectedDetail.status}
+          {/* TAB 1: FULL VISUAL CUSTOMIZER (#1, #2, #3, #6, #7, #8, #9) */}
+          {studioTab === 'design' ? (
+            <div>
+              {/* #1 HERO */}
+              <div className="wts-card" style={{ padding: 20, marginBottom: 18 }}>
+                <h3 style={{ margin: '0 0 12px', color: '#100836' }}>1. אזור Hero וידאו מלא</h3>
+                <div className="wts-grid-2">
+                  <div>
+                    <label className="wts-label">קישור וידאו YouTube ברקע (מכסה 100% מהאזור)</label>
+                    <input
+                      className="wts-input"
+                      dir="ltr"
+                      value={draft.hero.videoUrl}
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, hero: { ...p.hero, videoUrl: e.target.value } }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="wts-label">כותרת ראשית (H1)</label>
+                    <input
+                      className="wts-input"
+                      value={draft.hero.title}
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, hero: { ...p.hero, title: e.target.value } }))
+                      }
+                    />
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="wts-pill"
-                  onClick={() => setSelectedDetail(null)}
-                >
-                  סגירת תצוגה
-                </button>
+                <label className="wts-label">תת-כותרת</label>
+                <input
+                  className="wts-input"
+                  value={draft.hero.subtitle}
+                  onChange={(e) =>
+                    setDraft((p) => ({ ...p, hero: { ...p.hero, subtitle: e.target.value } }))
+                  }
+                />
+                <label className="wts-label">שורת אזורי פעילות</label>
+                <input
+                  className="wts-input"
+                  value={draft.hero.regions}
+                  onChange={(e) =>
+                    setDraft((p) => ({ ...p, hero: { ...p.hero, regions: e.target.value } }))
+                  }
+                />
+                <div className="wts-grid-2" style={{ marginTop: 8 }}>
+                  <div>
+                    <label className="wts-label">גובה ה-Hero: {draft.hero.heightPx}px</label>
+                    <input
+                      type="range"
+                      min={420}
+                      max={900}
+                      step={20}
+                      value={draft.hero.heightPx}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          hero: { ...p.hero, heightPx: Number(e.target.value) },
+                        }))
+                      }
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+                  <div>
+                    <label className="wts-label">
+                      כהות שכבת רקע על הוידאו: {Math.round(draft.hero.overlayOpacity * 100)}%
+                    </label>
+                    <input
+                      type="range"
+                      min={0.1}
+                      max={0.85}
+                      step={0.05}
+                      value={draft.hero.overlayOpacity}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          hero: { ...p.hero, overlayOpacity: Number(e.target.value) },
+                        }))
+                      }
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+                </div>
               </div>
 
-              <textarea
-                readOnly
-                className="wts-input"
-                rows={6}
-                style={{ marginTop: 12, fontSize: 13.5 }}
-                value={selectedDetail.plainText}
-              />
-
-              {selectedDetail.extractedLinks.wazeUrls.length > 0 ||
-              selectedDetail.extractedLinks.allTrailsUrls.length > 0 ||
-              selectedDetail.extractedLinks.gpxUrls.length > 0 ? (
-                <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.7 }}>
-                  {selectedDetail.extractedLinks.wazeUrls.map((u) => (
-                    <div key={u}>
-                      <strong>Waze:</strong>{' '}
-                      <a href={u} target="_blank" rel="noreferrer" dir="ltr" style={{ color: '#c94c31' }}>
-                        {u}
-                      </a>
-                    </div>
-                  ))}
-                  {selectedDetail.extractedLinks.allTrailsUrls.map((u) => (
-                    <div key={u}>
-                      <strong>AllTrails:</strong>{' '}
-                      <a href={u} target="_blank" rel="noreferrer" dir="ltr" style={{ color: '#c94c31' }}>
-                        {u}
-                      </a>
-                    </div>
-                  ))}
-                  {selectedDetail.extractedLinks.gpxUrls.map((u) => (
-                    <div key={u}>
-                      <strong>GPX:</strong>{' '}
-                      <a href={u} target="_blank" rel="noreferrer" dir="ltr" style={{ color: '#c94c31' }}>
-                        {u}
-                      </a>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {filtered.slice(0, 100).map((item) => (
-              <div key={item.id} className="wts-card" style={{ padding: 16 }}>
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 12,
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <div style={{ flex: '1 1 320px' }}>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
-                      <span className="wts-chip wts-chip--navy">
-                        {item.postType === 'mec-events'
-                          ? 'אירוע'
-                          : item.postType === 'post'
-                            ? 'פוסט / מחנה'
-                            : item.postType === 'e-landing-page'
-                              ? 'דף נחיתה'
-                              : 'עמוד'}
-                      </span>
-                      {item.status !== 'publish' ? (
-                        <span className="wts-chip">{item.status}</span>
-                      ) : null}
-                      {item.hasWaze ? <span className="wts-chip wts-chip--ok">Waze</span> : null}
-                      {item.hasAllTrails ? <span className="wts-chip wts-chip--ok">AllTrails</span> : null}
-                      {item.hasGpx ? <span className="wts-chip wts-chip--ok">GPX</span> : null}
-                      {item.hasUpay ? <span className="wts-chip">UPay</span> : null}
-                    </div>
-                    <div style={{ fontWeight: 800, fontSize: 17, color: '#100836' }}>{item.title}</div>
-                    <div className="wts-card-meta">
-                      {item.mecStartDate || item.postDate.slice(0, 10)} ·{' '}
-                      <span dir="ltr">{item.routePath}</span>
-                    </div>
+              {/* #2 HEADING SLIDE-UP ANIMATIONS */}
+              <div className="wts-card" style={{ padding: 20, marginBottom: 18 }}>
+                <h3 style={{ margin: '0 0 12px', color: '#100836' }}>
+                  2. גלישת כותרות (בכל האתר + שליטה פרטנית לכל עמוד)
+                </h3>
+                <div className="wts-grid-3">
+                  <div>
+                    <label className="wts-label">אפקט כניסת כותרת (ברירת מחדל)</label>
+                    <select
+                      className="wts-input"
+                      value={draft.headingMotion.defaultAnimation}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          headingMotion: {
+                            ...p.headingMotion,
+                            defaultAnimation: e.target.value as HeadingAnimationType,
+                          },
+                        }))
+                      }
+                    >
+                      <option value="slide_up">גלישה מלמטה למעלה (Slide Up)</option>
+                      <option value="slide_right">גלישה מימין לשמאל</option>
+                      <option value="fade">הופעה רכה (Fade)</option>
+                      <option value="none">ללא אנימציה</option>
+                    </select>
                   </div>
+                  <div>
+                    <label className="wts-label">
+                      מרחק הגלישה: {draft.headingMotion.distancePx}px
+                    </label>
+                    <input
+                      type="range"
+                      min={10}
+                      max={90}
+                      value={draft.headingMotion.distancePx}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          headingMotion: { ...p.headingMotion, distancePx: Number(e.target.value) },
+                        }))
+                      }
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+                  <div>
+                    <label className="wts-label">
+                      מהירות הגלישה: {draft.headingMotion.durationMs}ms
+                    </label>
+                    <input
+                      type="range"
+                      min={200}
+                      max={1400}
+                      step={50}
+                      value={draft.headingMotion.durationMs}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          headingMotion: { ...p.headingMotion, durationMs: Number(e.target.value) },
+                        }))
+                      }
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+                </div>
 
+                <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--wts-border)' }}>
+                  <label className="wts-label">קביעת גלישה שונה לעמוד ספציפי (למשל /about/ או /stubai-2027/)</label>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <input
+                      className="wts-input"
+                      dir="ltr"
+                      style={{ flex: '1 1 200px' }}
+                      placeholder="/about/"
+                      value={overrideRoute}
+                      onChange={(e) => setOverrideRoute(e.target.value)}
+                    />
+                    <select
+                      className="wts-input"
+                      style={{ width: 'auto' }}
+                      value={overrideAnim}
+                      onChange={(e) => setOverrideAnim(e.target.value as HeadingAnimationType)}
+                    >
+                      <option value="slide_up">גלישה מלמטה</option>
+                      <option value="slide_right">גלישה מהצד</option>
+                      <option value="fade">הופעה רכה</option>
+                      <option value="none">ללא אנימציה</option>
+                    </select>
                     <button
                       type="button"
                       className="wts-btn"
-                      style={{ padding: '8px 14px', fontSize: 13 }}
-                      disabled={loadingId === item.id}
-                      onClick={() => copyPlainText(item)}
+                      onClick={() => {
+                        const clean = overrideRoute.trim().replace(/\/+$/, '') || '/';
+                        setDraft((p) => ({
+                          ...p,
+                          headingMotion: {
+                            ...p.headingMotion,
+                            perRouteOverrides: {
+                              ...p.headingMotion.perRouteOverrides,
+                              [clean]: overrideAnim,
+                            },
+                          },
+                        }));
+                        showToast(`הוגדרה גלישה מותאמת לעמוד ${clean}`);
+                      }}
                     >
-                      <Copy size={14} /> העתקת טקסט
+                      + הוספה לעמוד
                     </button>
-                    {item.hasWaze || item.hasAllTrails || item.hasGpx || item.hasUpay ? (
-                      <button
-                        type="button"
-                        className="wts-btn wts-btn--dark-outline"
-                        style={{ padding: '8px 14px', fontSize: 13 }}
-                        disabled={loadingId === item.id}
-                        onClick={() => copyRoutesAndLinks(item)}
-                      >
-                        <MapPin size={14} /> העתקת מסלולים וקישורים
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="wts-pill"
-                      onClick={() => loadDetail(item)}
-                    >
-                      <FileText size={14} style={{ verticalAlign: 'middle' }} /> תצוגה
-                    </button>
-                    {item.status === 'publish' ? (
-                      <Link to={item.routePath} className="wts-pill">
-                        <ExternalLink size={14} style={{ verticalAlign: 'middle' }} /> פתיחה
-                      </Link>
-                    ) : null}
                   </div>
+                  {Object.keys(draft.headingMotion.perRouteOverrides).length > 0 ? (
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+                      {Object.entries(draft.headingMotion.perRouteOverrides).map(([r, a]) => (
+                        <span key={r} className="wts-chip wts-chip--navy">
+                          {r}: {a}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDraft((p) => {
+                                const copy = { ...p.headingMotion.perRouteOverrides };
+                                delete copy[r];
+                                return {
+                                  ...p,
+                                  headingMotion: { ...p.headingMotion, perRouteOverrides: copy },
+                                };
+                              })
+                            }
+                            style={{ background: 'none', border: 0, color: '#fff', cursor: 'pointer' }}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
               </div>
-            ))}
-          </div>
-          {filtered.length > 100 ? (
-            <p className="wts-card-meta" style={{ marginTop: 14 }}>
-              מוצגים 100 הפריטים הראשונים מתוך {filtered.length} — השתמשו בשורת החיפוש לסינון מיידי.
-            </p>
+
+              {/* #3 BUTTON STYLING */}
+              <div className="wts-card" style={{ padding: 20, marginBottom: 18 }}>
+                <h3 style={{ margin: '0 0 12px', color: '#100836' }}>
+                  3. עיצוב ומבנה הכפתורים (עיגול פינות, צבע, שוליים)
+                </h3>
+                <div className="wts-grid-4">
+                  <div>
+                    <label className="wts-label">עיגול פינות: {draft.buttons.radiusPx}px (0 = מרובע חד)</label>
+                    <input
+                      type="range"
+                      min={0}
+                      max={32}
+                      value={draft.buttons.radiusPx}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          buttons: { ...p.buttons, radiusPx: Number(e.target.value) },
+                        }))
+                      }
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+                  <div>
+                    <label className="wts-label">צבע רקע כפתור</label>
+                    <input
+                      type="color"
+                      value={draft.buttons.bg}
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, buttons: { ...p.buttons, bg: e.target.value } }))
+                      }
+                      style={{ width: '100%', height: 38, border: 0 }}
+                    />
+                  </div>
+                  <div>
+                    <label className="wts-label">צבע טקסט כפתור</label>
+                    <input
+                      type="color"
+                      value={draft.buttons.color}
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, buttons: { ...p.buttons, color: e.target.value } }))
+                      }
+                      style={{ width: '100%', height: 38, border: 0 }}
+                    />
+                  </div>
+                  <div>
+                    <label className="wts-label">עובי שוליים/מסגרת: {draft.buttons.borderWidthPx}px</label>
+                    <input
+                      type="range"
+                      min={0}
+                      max={4}
+                      value={draft.buttons.borderWidthPx}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          buttons: { ...p.buttons, borderWidthPx: Number(e.target.value) },
+                        }))
+                      }
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+                </div>
+                <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span className="wts-card-meta">תצוגה מקדימה של הכפתור:</span>
+                  <button
+                    type="button"
+                    style={{
+                      background: draft.buttons.bg,
+                      color: draft.buttons.color,
+                      borderRadius: `${draft.buttons.radiusPx}px`,
+                      border: `${draft.buttons.borderWidthPx}px solid ${draft.buttons.borderColor}`,
+                      padding: '10px 20px',
+                      fontWeight: 800,
+                      fontFamily: 'inherit',
+                    }}
+                  >
+                    להצטרפות למועדון WeTrail
+                  </button>
+                </div>
+              </div>
+
+              {/* #6 INFO BOXES UNDER HERO */}
+              <div className="wts-card" style={{ padding: 20, marginBottom: 18 }}>
+                <h3 style={{ margin: '0 0 12px', color: '#100836' }}>
+                  6. קוביות המידע מתחת ל-Hero (מבנה, שוליים, צבע ותוכן בפנים)
+                </h3>
+                <div className="wts-grid-4">
+                  <div>
+                    <label className="wts-label">צבע רקע האזור</label>
+                    <input
+                      type="color"
+                      value={draft.infoBoxes.sectionBg}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          infoBoxes: { ...p.infoBoxes, sectionBg: e.target.value },
+                        }))
+                      }
+                      style={{ width: '100%', height: 38, border: 0 }}
+                    />
+                  </div>
+                  <div>
+                    <label className="wts-label">צבע רקע הקוביות</label>
+                    <input
+                      type="color"
+                      value={draft.infoBoxes.cardBg}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          infoBoxes: { ...p.infoBoxes, cardBg: e.target.value },
+                        }))
+                      }
+                      style={{ width: '100%', height: 38, border: 0 }}
+                    />
+                  </div>
+                  <div>
+                    <label className="wts-label">
+                      עיגול פינות קוביות: {draft.infoBoxes.cardRadiusPx}px (0 = מרובע לגמרי)
+                    </label>
+                    <input
+                      type="range"
+                      min={0}
+                      max={24}
+                      value={draft.infoBoxes.cardRadiusPx}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          infoBoxes: { ...p.infoBoxes, cardRadiusPx: Number(e.target.value) },
+                        }))
+                      }
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+                  <div>
+                    <label className="wts-label">מספר עמודות</label>
+                    <select
+                      className="wts-input"
+                      value={draft.infoBoxes.columns}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          infoBoxes: { ...p.infoBoxes, columns: Number(e.target.value) as 2 | 3 | 6 },
+                        }))
+                      }
+                    >
+                      <option value={2}>2 עמודות</option>
+                      <option value={3}>3 עמודות</option>
+                      <option value={6}>6 עמודות בשורה</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {draft.infoBoxes.items.map((box, idx) => (
+                    <div
+                      key={box.id}
+                      style={{
+                        padding: 12,
+                        border: '1px solid var(--wts-border)',
+                        background: '#fafafa',
+                        display: 'grid',
+                        gridTemplateColumns: '1fr 2fr auto',
+                        gap: 8,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <input
+                        className="wts-input"
+                        placeholder={`כותרת קובייה ${idx + 1}`}
+                        value={box.title}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            infoBoxes: {
+                              ...p.infoBoxes,
+                              items: p.infoBoxes.items.map((it) =>
+                                it.id === box.id ? { ...it, title: e.target.value } : it
+                              ),
+                            },
+                          }))
+                        }
+                      />
+                      <input
+                        className="wts-input"
+                        placeholder="תוכן הקובייה..."
+                        value={box.text}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            infoBoxes: {
+                              ...p.infoBoxes,
+                              items: p.infoBoxes.items.map((it) =>
+                                it.id === box.id ? { ...it, text: e.target.value } : it
+                              ),
+                            },
+                          }))
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="wts-pill"
+                        onClick={() =>
+                          setDraft((p) => ({
+                            ...p,
+                            infoBoxes: {
+                              ...p.infoBoxes,
+                              items: p.infoBoxes.items.filter((it) => it.id !== box.id),
+                            },
+                          }))
+                        }
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="wts-btn wts-btn--dark-outline"
+                  style={{ marginTop: 10 }}
+                  onClick={() =>
+                    setDraft((p) => ({
+                      ...p,
+                      infoBoxes: {
+                        ...p.infoBoxes,
+                        items: [
+                          ...p.infoBoxes.items,
+                          {
+                            id: `ib-${Date.now()}`,
+                            icon: 'mountain',
+                            title: 'קוביית מידע חדשה',
+                            text: 'הקלידי כאן את התיאור...',
+                          },
+                        ],
+                      },
+                    }))
+                  }
+                >
+                  <Plus size={15} /> הוספת קוביית מידע
+                </button>
+              </div>
+
+              {/* #7 RECENT POSTS BY CATEGORY/TAG */}
+              {renderSectionStyleEditor(
+                '7. אזור פוסטים אחרונים (סינון לפי תגית/קטגוריה + עיצוב תיבות)',
+                'recentPosts',
+                <>
+                  <label className="wts-label">סינון פוסטים אחרונים לפי קטגוריה או תגית</label>
+                  <select
+                    className="wts-input"
+                    value={draft.recentPosts.filterTaxonomy}
+                    onChange={(e) =>
+                      setDraft((p) => ({
+                        ...p,
+                        recentPosts: { ...p.recentPosts, filterTaxonomy: e.target.value },
+                      }))
+                    }
+                  >
+                    <option value="">הצג את כל הפוסטים האחרונים (ללא סינון)</option>
+                    {allTaxonomies.map((t) => (
+                      <option key={t} value={t}>
+                        רק פוסטים בקטגוריה / תגית: {t}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
+
+              {/* #8 RECENT SHISHITRAIL */}
+              {renderSectionStyleEditor(
+                '8. אזור שישיטרייל אחרונים (כותרת בצבע שונה + הפרדת רקע חיצונית + עיצוב תיבה)',
+                'recentShishi'
+              )}
+
+              {/* #9 WEEKLY ROUTES */}
+              {renderSectionStyleEditor(
+                '9. אזור מסלול אחד בשבוע (כותרת בצבע שונה + הפרדת רקע חיצונית + עיצוב תיבה)',
+                'weeklyRoutes'
+              )}
+
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button type="button" className="wts-btn" onClick={handleSave} disabled={saving}>
+                  <Save size={16} /> {saving ? 'שומר...' : 'שמירת כל העיצוב'}
+                </button>
+                <button
+                  type="button"
+                  className="wts-btn wts-btn--dark-outline"
+                  onClick={async () => {
+                    await resetConfig();
+                    showToast('העיצוב אופס לברירת המחדל');
+                  }}
+                >
+                  <RotateCcw size={15} /> איפוס לברירת מחדל
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {/* TAB 2: GPX ACCESS POLICY & SITE SEARCH (#4, #8, #9) */}
+          {studioTab === 'gpx_search' ? (
+            <div>
+              <div className="wts-card" style={{ padding: 20, marginBottom: 18 }}>
+                <h3 style={{ margin: '0 0 10px', color: '#100836' }}>
+                  🔒 שליטה גמישה בקובצי GPX (מכירה ב-UPay או מנוי פעיל לחודש אחרון)
+                </h3>
+                <p className="wts-card-meta" style={{ marginTop: 0 }}>
+                  קובצי GPX מוסרים אוטומטית מהקוד הציבורי של כל עמודי האירועים. כאן תוכלי לקבוע בכל
+                  רגע מי רשאי להוריד GPX (אדמין תמיד רואה הכול).
+                </p>
+
+                <div className="wts-grid-2">
+                  <div>
+                    <label className="wts-label">מדיניות GPX · אזור שישיטרייל</label>
+                    <select
+                      className="wts-input"
+                      value={draft.gpxAccess.shishitrailPolicy}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          gpxAccess: {
+                            ...p.gpxAccess,
+                            shishitrailPolicy: e.target.value as GpxAccessPolicy,
+                          },
+                        }))
+                      }
+                    >
+                      <option value="admin_only">אדמין בלבד (סגור לציבור — למכירה בלבד)</option>
+                      <option value="active_member_last_days">
+                        מנוי פעיל — קבצי {draft.gpxAccess.activeMemberDays} הימים האחרונים בלבד
+                      </option>
+                      <option value="active_member_all">מנוי פעיל — גישה לכל ארכיון ה-GPX</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="wts-label">מדיניות GPX · אזור מסלול אחד בשבוע</label>
+                    <select
+                      className="wts-input"
+                      value={draft.gpxAccess.weeklyRoutePolicy}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          gpxAccess: {
+                            ...p.gpxAccess,
+                            weeklyRoutePolicy: e.target.value as GpxAccessPolicy,
+                          },
+                        }))
+                      }
+                    >
+                      <option value="admin_only">אדמין בלבד (סגור לציבור — למכירה בלבד)</option>
+                      <option value="active_member_last_days">
+                        מנוי פעיל — קבצי {draft.gpxAccess.activeMemberDays} הימים האחרונים בלבד
+                      </option>
+                      <option value="active_member_all">מנוי פעיל — גישה לכל ארכיון ה-GPX</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="wts-grid-3" style={{ marginTop: 10 }}>
+                  <div>
+                    <label className="wts-label">חלון ימים למנוי פעיל (ברירת מחדל: 30 = חודש אחרון)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={365}
+                      className="wts-input"
+                      value={draft.gpxAccess.activeMemberDays}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          gpxAccess: { ...p.gpxAccess, activeMemberDays: Number(e.target.value) || 30 },
+                        }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="wts-label">מחיר מכירת קובץ GPX (₪)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      className="wts-input"
+                      value={draft.gpxAccess.purchasePrice}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          gpxAccess: { ...p.gpxAccess, purchasePrice: Number(e.target.value) || 0 },
+                        }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="wts-label">טקסט כפתור רכישה</label>
+                    <input
+                      className="wts-input"
+                      value={draft.gpxAccess.purchaseLabel}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          gpxAccess: { ...p.gpxAccess, purchaseLabel: e.target.value },
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                <label className="wts-label">קישור דף תשלום UPay למכירת קובצי GPX</label>
+                <input
+                  className="wts-input"
+                  dir="ltr"
+                  placeholder="https://app.upay.co.il/..."
+                  value={draft.gpxAccess.purchaseUrl}
+                  onChange={(e) =>
+                    setDraft((p) => ({
+                      ...p,
+                      gpxAccess: { ...p.gpxAccess, purchaseUrl: e.target.value },
+                    }))
+                  }
+                />
+              </div>
+
+              <div className="wts-card" style={{ padding: 20, marginBottom: 18 }}>
+                <h3 style={{ margin: '0 0 10px', color: '#100836' }}>
+                  4. הגדרות תיבת החיפוש באתר (אילו סוגי עמודים להציג)
+                </h3>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, marginBottom: 12 }}>
+                  <input
+                    type="checkbox"
+                    checked={draft.search.enabled}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, search: { ...p.search, enabled: e.target.checked } }))
+                    }
+                  />
+                  הצג תיבת חיפוש בתפריט העליון של האתר
+                </label>
+
+                <div className="wts-grid-3">
+                  {(
+                    [
+                      ['page', 'עמודי תדמית ואודות'],
+                      ['post', 'פוסטים, מאמרים ומחנות'],
+                      ['shishitrail', 'אירועי שישיטרייל'],
+                      ['weekly_route', 'מסלול אחד בשבוע'],
+                      ['club_event', 'אימונים ואירועים נוספים'],
+                      ['landing', 'דפי נחיתה'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}>
+                      <input
+                        type="checkbox"
+                        checked={draft.search.showTypes[key]}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            search: {
+                              ...p.search,
+                              showTypes: { ...p.search.showTypes, [key]: e.target.checked },
+                            },
+                          }))
+                        }
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <button type="button" className="wts-btn" onClick={handleSave} disabled={saving}>
+                <Save size={16} /> שמירת הגדרות GPX וחיפוש
+              </button>
+            </div>
+          ) : null}
+
+          {/* TAB 3: CATEGORIES & PAGE ACCESS CONTROL (#5) */}
+          {studioTab === 'categories' ? (
+            <div>
+              <div className="wts-card" style={{ padding: 20, marginBottom: 18 }}>
+                <h3 style={{ margin: '0 0 10px', color: '#100836' }}>
+                  5. ניהול קטגוריות מותאמות אישית
+                </h3>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+                  <input
+                    className="wts-input"
+                    style={{ flex: '1 1 240px' }}
+                    placeholder="שם קטגוריה חדשה (למשל: מסלולים למכירה, חו״ל 2027)..."
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="wts-btn"
+                    onClick={() => {
+                      const clean = newCategoryName.trim();
+                      if (!clean) return;
+                      if (!draft.customCategories.includes(clean)) {
+                        setDraft((p) => ({
+                          ...p,
+                          customCategories: [...p.customCategories, clean],
+                        }));
+                      }
+                      setNewCategoryName('');
+                    }}
+                  >
+                    <Plus size={15} /> הוספת קטגוריה
+                  </button>
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {draft.customCategories.map((cat) => (
+                    <span key={cat} className="wts-chip wts-chip--navy">
+                      {cat}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraft((p) => ({
+                            ...p,
+                            customCategories: p.customCategories.filter((c) => c !== cat),
+                          }))
+                        }
+                        style={{ background: 'none', border: 0, color: '#fff', cursor: 'pointer' }}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="wts-card" style={{ padding: 20 }}>
+                <h3 style={{ margin: '0 0 10px', color: '#100836' }}>
+                  שיוך קטגוריות והרשאות גישה לכל עמוד או פוסט
+                </h3>
+                <input
+                  className="wts-input"
+                  style={{ marginBottom: 14 }}
+                  placeholder="חפשי עמוד או פוסט לפי שם או URL..."
+                  value={catSearch}
+                  onChange={(e) => setCatSearch(e.target.value)}
+                />
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {filteredCategoryItems.map((item) => {
+                    const currentLevel =
+                      draft.itemOverrides[item.id]?.accessLevel || getItemAccessLevel(item);
+                    const currentCustomCats = draft.itemOverrides[item.id]?.categories || [];
+
+                    return (
+                      <div
+                        key={item.id}
+                        style={{
+                          padding: 12,
+                          border: '1px solid var(--wts-border)',
+                          background: currentLevel === 'admin_only' ? '#fff4f2' : '#fff',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                          <div>
+                            <strong style={{ color: '#100836' }}>{item.title}</strong>
+                            <div className="wts-card-meta" dir="ltr" style={{ textAlign: 'right' }}>
+                              {item.routePath} · {getItemAllCategories(item).join(', ')}
+                            </div>
+                          </div>
+                          <select
+                            className="wts-input"
+                            style={{ width: 'auto', minWidth: 195 }}
+                            value={currentLevel}
+                            onChange={(e) =>
+                              setDraft((p) => ({
+                                ...p,
+                                itemOverrides: {
+                                  ...p.itemOverrides,
+                                  [item.id]: {
+                                    ...(p.itemOverrides[item.id] || {}),
+                                    accessLevel: e.target.value as ItemAccessLevel,
+                                  },
+                                },
+                              }))
+                            }
+                          >
+                            <option value="public">🌐 פתוח לכולם</option>
+                            <option value="members_only">🔐 למנויים פעילים בלבד</option>
+                            <option value="admin_only">⛔ חסום לציבור (למנהלת בלבד)</option>
+                          </select>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                          {draft.customCategories.map((cat) => {
+                            const active = currentCustomCats.includes(cat);
+                            return (
+                              <button
+                                key={cat}
+                                type="button"
+                                className={`wts-pill ${active ? 'active' : ''}`}
+                                style={{ padding: '4px 10px', fontSize: 12 }}
+                                onClick={() =>
+                                  setDraft((p) => {
+                                    const prevCats = p.itemOverrides[item.id]?.categories || [];
+                                    const nextCats = prevCats.includes(cat)
+                                      ? prevCats.filter((c) => c !== cat)
+                                      : [...prevCats, cat];
+                                    return {
+                                      ...p,
+                                      itemOverrides: {
+                                        ...p.itemOverrides,
+                                        [item.id]: {
+                                          ...(p.itemOverrides[item.id] || {}),
+                                          categories: nextCats,
+                                        },
+                                      },
+                                    };
+                                  })
+                                }
+                              >
+                                {active ? '✓ ' : '+ '}
+                                {cat}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  className="wts-btn"
+                  style={{ marginTop: 16 }}
+                  onClick={handleSave}
+                  disabled={saving}
+                >
+                  <Save size={16} /> שמירת קטגוריות והרשאות גישה
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {/* TAB 4: ILAN REUSE & COPY ARCHIVE */}
+          {studioTab === 'archive' ? (
+            <div>
+              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+                <div style={{ position: 'relative', flex: '1 1 320px' }}>
+                  <Search
+                    size={18}
+                    style={{ position: 'absolute', right: 14, top: 13, color: '#4b476a' }}
+                  />
+                  <input
+                    className="wts-input"
+                    style={{ paddingRight: 40 }}
+                    placeholder="חיפוש בכל 357 הפריטים לפי שם מסלול, פוסט או URL..."
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                </div>
+                <a href={APP_URL} target="_blank" rel="noopener noreferrer" className="wts-btn">
+                  <Smartphone size={16} /> פתיחת WeTrailApp
+                </a>
+              </div>
+
+              <div className="wts-pills">
+                {[
+                  { id: 'all' as const, label: `הכול (${siteIndex.length})` },
+                  {
+                    id: 'mec-events' as const,
+                    label: `אירועי עבר (${siteIndex.filter((i) => i.postType === 'mec-events').length})`,
+                  },
+                  {
+                    id: 'post' as const,
+                    label: `פוסטים ומחנות (${siteIndex.filter((i) => i.postType === 'post').length})`,
+                  },
+                  {
+                    id: 'page' as const,
+                    label: `עמודים (${siteIndex.filter((i) => i.postType === 'page').length})`,
+                  },
+                  {
+                    id: 'e-landing-page' as const,
+                    label: `דפי נחיתה (${siteIndex.filter((i) => i.postType === 'e-landing-page').length})`,
+                  },
+                  {
+                    id: 'draft' as const,
+                    label: `טיוטות (${siteIndex.filter((i) => i.status !== 'publish').length})`,
+                  },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    className={`wts-pill ${filter === f.id ? 'active' : ''}`}
+                    onClick={() => setFilter(f.id)}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              {selectedDetail ? (
+                <div
+                  className="wts-card"
+                  style={{
+                    padding: 20,
+                    marginBottom: 22,
+                    borderColor: '#e27056',
+                    borderWidth: 2,
+                    background: '#fdf1ed',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                    <div>
+                      <h3 style={{ margin: '0 0 4px', color: '#100836' }}>{selectedDetail.title}</h3>
+                      <div className="wts-card-meta" dir="ltr" style={{ textAlign: 'right' }}>
+                        {selectedDetail.routePath} · {selectedDetail.status}
+                      </div>
+                    </div>
+                    <button type="button" className="wts-pill" onClick={() => setSelectedDetail(null)}>
+                      סגירת תצוגה
+                    </button>
+                  </div>
+                  <textarea
+                    readOnly
+                    className="wts-input"
+                    rows={6}
+                    style={{ marginTop: 12, fontSize: 13.5 }}
+                    value={selectedDetail.plainText}
+                  />
+                  {selectedDetail.extractedLinks.wazeUrls.length > 0 ||
+                  selectedDetail.extractedLinks.allTrailsUrls.length > 0 ||
+                  selectedDetail.extractedLinks.gpxUrls.length > 0 ? (
+                    <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.7 }}>
+                      {selectedDetail.extractedLinks.wazeUrls.map((u) => (
+                        <div key={u}>
+                          <strong>Waze:</strong>{' '}
+                          <a href={u} target="_blank" rel="noreferrer" dir="ltr" style={{ color: '#c94c31' }}>
+                            {u}
+                          </a>
+                        </div>
+                      ))}
+                      {selectedDetail.extractedLinks.allTrailsUrls.map((u) => (
+                        <div key={u}>
+                          <strong>AllTrails:</strong>{' '}
+                          <a href={u} target="_blank" rel="noreferrer" dir="ltr" style={{ color: '#c94c31' }}>
+                            {u}
+                          </a>
+                        </div>
+                      ))}
+                      {selectedDetail.extractedLinks.gpxUrls.map((u) => (
+                        <div key={u}>
+                          <strong>GPX (לאדמין):</strong>{' '}
+                          <a href={u} target="_blank" rel="noreferrer" dir="ltr" style={{ color: '#c94c31' }}>
+                            {u}
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {filteredArchive.slice(0, 100).map((item) => (
+                  <div key={item.id} className="wts-card" style={{ padding: 14 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 12,
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div style={{ flex: '1 1 300px' }}>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
+                          <span className="wts-chip wts-chip--navy">
+                            {item.postType === 'mec-events'
+                              ? 'אירוע'
+                              : item.postType === 'post'
+                                ? 'פוסט / מחנה'
+                                : item.postType === 'e-landing-page'
+                                  ? 'דף נחיתה'
+                                  : 'עמוד'}
+                          </span>
+                          {item.hasWaze ? <span className="wts-chip wts-chip--ok">Waze</span> : null}
+                          {item.hasAllTrails ? <span className="wts-chip wts-chip--ok">AllTrails</span> : null}
+                          {item.hasGpx ? <span className="wts-chip wts-chip--ok">GPX</span> : null}
+                          {item.hasUpay ? <span className="wts-chip">UPay</span> : null}
+                        </div>
+                        <div style={{ fontWeight: 800, fontSize: 16.5, color: '#100836' }}>{item.title}</div>
+                        <div className="wts-card-meta">
+                          {item.mecStartDate || item.postDate.slice(0, 10)} ·{' '}
+                          <span dir="ltr">{item.routePath}</span>
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="wts-btn"
+                          style={{ padding: '7px 12px', fontSize: 13 }}
+                          disabled={loadingId === item.id}
+                          onClick={() => copyPlainText(item)}
+                        >
+                          <Copy size={14} /> העתקת טקסט
+                        </button>
+                        {item.hasWaze || item.hasAllTrails || item.hasGpx || item.hasUpay ? (
+                          <button
+                            type="button"
+                            className="wts-btn wts-btn--dark-outline"
+                            style={{ padding: '7px 12px', fontSize: 13 }}
+                            disabled={loadingId === item.id}
+                            onClick={() => copyRoutesAndLinks(item)}
+                          >
+                            <MapPin size={14} /> העתקת מסלולים
+                          </button>
+                        ) : null}
+                        <button type="button" className="wts-pill" onClick={() => loadDetail(item)}>
+                          תצוגה
+                        </button>
+                        {item.status === 'publish' ? (
+                          <Link to={item.routePath} className="wts-pill">
+                            <ExternalLink size={14} />
+                          </Link>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           ) : null}
         </div>
       </section>

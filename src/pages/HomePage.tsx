@@ -7,49 +7,28 @@ import {
   Dumbbell,
   Footprints,
   Gift,
+  Lock,
   Mountain,
   Smartphone,
   Sparkles,
   Users,
 } from 'lucide-react';
 import rawIndex from '../data/siteIndex.json';
-import type { LiveAppEvent, SiteIndexItem } from '../types/site';
+import type { InfoBoxItem, LiveAppEvent, SiteIndexItem } from '../types/site';
 import { APP_URL } from '../components/Layout';
+import { useSiteConfig } from '../context/SiteConfigContext';
+import { AnimatedHeading } from '../components/AnimatedHeading';
 
 const siteIndex = rawIndex as SiteIndexItem[];
 
-const CLUB_ACTIVITIES = [
-  {
-    icon: Footprints,
-    title: 'אימוני ריצה וטכניקה',
-    text: 'אימוני שטח ללמידת טכניקת ריצה נכונה ואימוני סיבולת ומהירות באצטדיון.',
-  },
-  {
-    icon: Mountain,
-    title: 'ריצות שטח · שישיטרייל',
-    text: 'בימי שישי אחת לשבוע ריצת שטח ארוכה בליווי המאמנים שלנו, בחלוקה לקבוצות לפי מרחקים וקצבים.',
-  },
-  {
-    icon: Compass,
-    title: 'הליכה ספורטיבית · Fast Trekking',
-    text: 'אימוני הליכה ספורטיבית Fast Trekking ושיפור טכניקה ועליות בשטח.',
-  },
-  {
-    icon: Sparkles,
-    title: 'מסעות ומחנות אימונים',
-    text: 'בארץ ובעולם — חוויות שטח יוצאות דופן באלפים, יוון, רמון ואילת עם זיכרונות לכל החיים.',
-  },
-  {
-    icon: Dumbbell,
-    title: 'מוביליטי וכוח',
-    text: 'שיפור טווח התנועה ועבודה מדויקת על מכניקת השרירים הנמצאים תחת עומס בזמן הריצה.',
-  },
-  {
-    icon: Users,
-    title: 'אימוני מתיחות וקהילה',
-    text: 'אימוני מתיחות להארכת השרירים ושמירה עליהם — בתוך קהילה חמה ומלווה.',
-  },
-];
+const ICON_MAP: Record<InfoBoxItem['icon'], React.FC<{ size?: number }>> = {
+  footprints: Footprints,
+  mountain: Mountain,
+  compass: Compass,
+  sparkles: Sparkles,
+  dumbbell: Dumbbell,
+  users: Users,
+};
 
 const COACH_SLUGS = [
   'ilan-frisch',
@@ -61,7 +40,16 @@ const COACH_SLUGS = [
   'אברהם-דייטש',
 ];
 
+function extractYoutubeId(rawUrl: string): string | null {
+  if (!rawUrl) return null;
+  const m = rawUrl.match(
+    /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/
+  );
+  return m ? m[1] : null;
+}
+
 export const HomePage: React.FC = () => {
+  const { config, canViewItem, getItemAllCategories } = useSiteConfig();
   const [liveEvents, setLiveEvents] = useState<LiveAppEvent[]>([]);
 
   useEffect(() => {
@@ -73,53 +61,72 @@ export const HomePage: React.FC = () => {
       .catch(() => undefined);
   }, []);
 
+  const ytId = extractYoutubeId(config.hero.videoUrl);
+
   const publishedPosts = siteIndex
-    .filter((i) => i.postType === 'post' && i.status === 'publish')
-    .slice(0, 6);
+    .filter((i) => i.postType === 'post' && canViewItem(i))
+    .filter((i) => {
+      const f = config.recentPosts.filterTaxonomy.trim();
+      if (!f) return true;
+      return getItemAllCategories(i).includes(f);
+    })
+    .slice(0, config.recentPosts.count);
 
   const recentShishi = siteIndex
     .filter(
-      (i) =>
-        i.postType === 'mec-events' &&
-        i.status === 'publish' &&
-        i.eventSubtype === 'shishitrail'
+      (i) => i.postType === 'mec-events' && i.eventSubtype === 'shishitrail' && canViewItem(i)
     )
-    .slice(0, 6);
+    .slice(0, config.recentShishi.count);
 
   const weeklyRoutes = siteIndex
     .filter(
-      (i) =>
-        i.postType === 'mec-events' &&
-        i.status === 'publish' &&
-        i.eventSubtype === 'weekly_route'
+      (i) => i.postType === 'mec-events' && i.eventSubtype === 'weekly_route' && canViewItem(i)
     )
-    .slice(0, 6);
+    .slice(0, config.weeklyRoutes.count);
 
   const coaches = COACH_SLUGS.map((slug) =>
-    siteIndex.find((i) => i.postType === 'page' && i.slug === slug)
+    siteIndex.find((i) => i.postType === 'page' && i.slug === slug && canViewItem(i))
   ).filter((x): x is SiteIndexItem => Boolean(x));
 
-  const heroBg = publishedPosts[0]?.featuredImage || recentShishi[0]?.featuredImage || '';
+  const fallbackBg = publishedPosts[0]?.featuredImage || recentShishi[0]?.featuredImage || '';
 
   return (
     <div>
-      {/* 1. HERO SECTION */}
-      <section className="wts-hero">
-        {heroBg ? <img src={heroBg} alt="WeTrail" className="wts-hero-bg" /> : null}
+      {/* 1. FULL-BLEED HERO WITH 100% COVER VIDEO */}
+      <section className="wts-hero" style={{ minHeight: `${config.hero.heightPx}px` }}>
+        {ytId ? (
+          <div className="wts-hero-video-wrap" aria-hidden="true">
+            <iframe
+              className="wts-hero-video-iframe"
+              src={`https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&loop=1&playlist=${ytId}&controls=0&showinfo=0&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3`}
+              title="WeTrail Hero Video"
+              allow="autoplay; encrypted-media"
+            />
+          </div>
+        ) : fallbackBg ? (
+          <img src={fallbackBg} alt="WeTrail" className="wts-hero-bg" />
+        ) : null}
+
+        <div
+          className="wts-hero-overlay"
+          style={{
+            background: `linear-gradient(180deg, rgba(16,8,54,${config.hero.overlayOpacity}) 0%, rgba(16,8,54,${Math.min(
+              0.88,
+              config.hero.overlayOpacity + 0.16
+            )}) 100%)`,
+          }}
+        />
+
         <div className="wts-hero-content">
           <span
             className="wts-chip"
-            style={{ background: 'rgba(226,112,86,0.24)', color: '#ffd9cf', marginBottom: 14 }}
+            style={{ background: 'rgba(226,112,86,0.28)', color: '#ffd9cf', marginBottom: 14 }}
           >
             WeTrail · Run. Hike. Train
           </span>
-          <h1>שטח זה אנחנו !</h1>
-          <p className="wts-hero-sub">
-            שגרת אימונים שבועית / מסעות ומחנות אימונים בארץ ובעולם / הכוונה וליווי אישי
-          </p>
-          <div className="wts-hero-regions">
-            פעילות באזור המרכז · באזור השפלה · באזור השרון
-          </div>
+          <AnimatedHeading as="h1">{config.hero.title}</AnimatedHeading>
+          <p className="wts-hero-sub">{config.hero.subtitle}</p>
+          <div className="wts-hero-regions">{config.hero.regions}</div>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <Link to="/2joinus/" className="wts-btn" style={{ padding: '13px 26px', fontSize: 16 }}>
               להצטרפות למועדון
@@ -138,112 +145,59 @@ export const HomePage: React.FC = () => {
               className="wts-btn wts-btn--outline"
               style={{ padding: '13px 24px', fontSize: 16 }}
             >
-              <Smartphone size={18} /> כניסה לאפליקציית WeTrailApp
+              <Smartphone size={18} /> כניסה ל-WeTrailApp
             </a>
           </div>
         </div>
       </section>
 
-      {/* 2. LIVE SYNCED UPCOMING EVENTS FROM WETRAILAPP */}
-      {liveEvents.length > 0 ? (
-        <section className="wts-section wts-section--warm">
-          <div className="wts-container">
-            <div className="wts-section-head">
-              <div>
-                <span className="wts-chip wts-chip--ok" style={{ marginBottom: 6 }}>
-                  מסונכרן חי עם WeTrailApp
-                </span>
-                <h2>אירועים קרובים ושישיטרייל</h2>
-              </div>
-              <Link to="/calendar/" className="wts-btn wts-btn--dark-outline">
-                לכל לוח האירועים <ArrowLeft size={16} />
-              </Link>
-            </div>
-            <div className="wts-grid-3">
-              {liveEvents.slice(0, 6).map((ev) => {
-                const dateLabel = new Date(ev.starts_at).toLocaleDateString('he-IL', {
-                  weekday: 'long',
-                  day: 'numeric',
-                  month: 'long',
-                });
-                const isInternal =
-                  ev.landing_url &&
-                  (ev.landing_url.startsWith('/') || ev.landing_url.includes('wetrail.co.il'));
-                const internalPath = isInternal
-                  ? ev.landing_url!.replace(/^https?:\/\/(?:www\.)?wetrail\.co\.il/i, '') || '/'
-                  : null;
-
-                return (
-                  <article key={ev.id} className="wts-card">
-                    {ev.cover_image_url ? (
-                      <img src={ev.cover_image_url} alt={ev.title} className="wts-card-img" />
-                    ) : null}
-                    <div className="wts-card-body">
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        <span className="wts-chip wts-chip--navy">
-                          {ev.kind === 'shishitrail' ? 'שישיטרייל' : 'אירוע מיוחד WeTrail'}
-                        </span>
-                        {ev.grants_shishitrail_count && ev.grants_shishitrail_count > 0 ? (
-                          <span className="wts-chip">
-                            <Gift size={12} /> +{ev.grants_shishitrail_count} שישיטרייל במתנה
-                          </span>
-                        ) : null}
-                      </div>
-                      <h3 className="wts-card-title">{ev.title}</h3>
-                      <div className="wts-card-meta">{dateLabel}</div>
-                      {ev.description ? (
-                        <p className="wts-card-meta" style={{ margin: '4px 0 10px', flex: 1 }}>
-                          {ev.description.slice(0, 140)}
-                        </p>
-                      ) : null}
-                      {internalPath ? (
-                        <Link to={internalPath} className="wts-btn" style={{ width: '100%' }}>
-                          לפרטים והרשמה
-                        </Link>
-                      ) : (
-                        <a
-                          href={ev.landing_url || APP_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="wts-btn"
-                          style={{ width: '100%' }}
-                        >
-                          לפרטים והרשמה באפליקציה
-                        </a>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      ) : null}
-
-      {/* 3. CLUB PROGRAMS (6 CARDS ON DARK NAVY) */}
-      <section id="אודות" className="wts-section wts-section--navy">
+      {/* 2. CONFIGURABLE INFO BOXES UNDER HERO (#6) */}
+      <section
+        id="אודות"
+        className="wts-section"
+        style={{ background: config.infoBoxes.sectionBg, color: config.infoBoxes.cardTextColor }}
+      >
         <div className="wts-container">
-          <div style={{ textAlign: 'center', maxWidth: 760, margin: '0 auto 38px' }}>
-            <div style={{ color: '#e27056', fontWeight: 800, fontSize: 15, marginBottom: 8 }}>
-              בואו להיות חברים במועדון שלנו · צוות המאמנים מחכה לכם
+          <div style={{ textAlign: 'center', maxWidth: 780, margin: '0 auto 38px' }}>
+            <div
+              style={{
+                color: config.infoBoxes.accentColor,
+                fontWeight: 800,
+                fontSize: 15,
+                marginBottom: 8,
+              }}
+            >
+              {config.infoBoxes.eyebrow}
             </div>
-            <h2 style={{ margin: '0 0 10px', fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 900 }}>
-              השטח והטבע אף פעם לא היו קרובים כל כך!
-            </h2>
+            <AnimatedHeading
+              as="h2"
+              style={{ margin: '0 0 10px', fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 900 }}
+            >
+              {config.infoBoxes.heading}
+            </AnimatedHeading>
           </div>
 
-          <div className="wts-grid-3">
-            {CLUB_ACTIVITIES.map((act) => {
-              const Icon = act.icon;
+          <div className={`wts-grid-cols-${config.infoBoxes.columns}`}>
+            {config.infoBoxes.items.map((item) => {
+              const Icon = ICON_MAP[item.icon] || Mountain;
               return (
-                <div key={act.title} className="wts-card wts-card--dark" style={{ padding: 24 }}>
+                <div
+                  key={item.id}
+                  style={{
+                    background: config.infoBoxes.cardBg,
+                    color: config.infoBoxes.cardTextColor,
+                    border: `1.5px solid ${config.infoBoxes.cardBorderColor}`,
+                    borderRadius: `${config.infoBoxes.cardRadiusPx}px`,
+                    padding: 24,
+                  }}
+                >
                   <div
                     style={{
-                      width: 48,
-                      height: 48,
-                      borderRadius: 14,
+                      width: 46,
+                      height: 46,
+                      borderRadius: `${Math.min(config.infoBoxes.cardRadiusPx, 6)}px`,
                       background: 'rgba(226,112,86,0.18)',
-                      color: '#e27056',
+                      color: config.infoBoxes.accentColor,
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -252,12 +206,8 @@ export const HomePage: React.FC = () => {
                   >
                     <Icon size={24} />
                   </div>
-                  <h3 className="wts-card-title" style={{ marginBottom: 8 }}>
-                    {act.title}
-                  </h3>
-                  <p className="wts-card-meta" style={{ margin: 0, fontSize: 15 }}>
-                    {act.text}
-                  </p>
+                  <h3 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 800 }}>{item.title}</h3>
+                  <p style={{ margin: 0, fontSize: 15, opacity: 0.88 }}>{item.text}</p>
                 </div>
               );
             })}
@@ -265,21 +215,112 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* 4. RECENT POSTS & SEASON CAMPS (CORAL BANNER + 3x2 GRID) */}
-      <div className="wts-coral-banner">
-        <h2>פוסטים, מסעות ומחנות אימונים אחרונים</h2>
+      {/* LIVE UPCOMING EVENTS SYNCED FROM WETRAILAPP */}
+      {liveEvents.length > 0 ? (
+        <section className="wts-section wts-section--warm">
+          <div className="wts-container">
+            <div className="wts-section-head">
+              <div>
+                <span className="wts-chip wts-chip--ok" style={{ marginBottom: 6 }}>
+                  מסונכרן חי עם WeTrailApp
+                </span>
+                <AnimatedHeading as="h2">אירועים קרובים להרשמה</AnimatedHeading>
+              </div>
+              <Link to="/calendar/" className="wts-btn wts-btn--dark-outline">
+                לכל לוח האירועים <ArrowLeft size={16} />
+              </Link>
+            </div>
+            <div className="wts-grid-3">
+              {liveEvents.slice(0, 6).map((ev) => (
+                <article
+                  key={ev.id}
+                  className="wts-card"
+                  style={{ borderRadius: `${config.recentShishi.cardRadiusPx}px` }}
+                >
+                  {ev.cover_image_url ? (
+                    <img src={ev.cover_image_url} alt={ev.title} className="wts-card-img" />
+                  ) : null}
+                  <div className="wts-card-body">
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <span className="wts-chip wts-chip--navy">
+                        {ev.kind === 'shishitrail' ? 'שישיטרייל' : 'אירוע מיוחד'}
+                      </span>
+                      {ev.grants_shishitrail_count ? (
+                        <span className="wts-chip">
+                          <Gift size={12} /> +{ev.grants_shishitrail_count} שישיטרייל במתנה
+                        </span>
+                      ) : null}
+                    </div>
+                    <h3 className="wts-card-title">{ev.title}</h3>
+                    <div className="wts-card-meta">
+                      {new Date(ev.starts_at).toLocaleDateString('he-IL', {
+                        weekday: 'long',
+                        day: 'numeric',
+                        month: 'long',
+                      })}
+                    </div>
+                    <p className="wts-card-meta" style={{ flex: 1 }}>
+                      {ev.description?.slice(0, 140)}
+                    </p>
+                    <a
+                      href={ev.landing_url || APP_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="wts-btn"
+                      style={{ width: '100%' }}
+                    >
+                      לפרטים והרשמה
+                    </a>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {/* 3. RECENT POSTS BY CATEGORY/TAG (#7) */}
+      <div
+        className="wts-section-banner"
+        style={{
+          background: config.recentPosts.bannerBg,
+          color: config.recentPosts.bannerTextColor,
+        }}
+      >
+        <AnimatedHeading as="h2">
+          {config.recentPosts.title}
+          {config.recentPosts.filterTaxonomy ? ` · ${config.recentPosts.filterTaxonomy}` : ''}
+        </AnimatedHeading>
       </div>
-      <section className="wts-section">
+      <section className="wts-section" style={{ background: config.recentPosts.sectionBg }}>
         <div className="wts-container">
-          <div className="wts-grid-3">
+          <div className={`wts-grid-cols-${config.recentPosts.columns}`}>
             {publishedPosts.map((post) => (
-              <Link key={post.id} to={post.routePath} className="wts-card">
+              <Link
+                key={post.id}
+                to={post.routePath}
+                className="wts-card"
+                style={{
+                  background: config.recentPosts.cardBg,
+                  borderColor: config.recentPosts.cardBorderColor,
+                  borderRadius: `${config.recentPosts.cardRadiusPx}px`,
+                }}
+              >
                 {post.featuredImage ? (
                   <img src={post.featuredImage} alt={post.title} className="wts-card-img" />
                 ) : null}
                 <div className="wts-card-body">
-                  <div className="wts-card-meta">{post.postDate.slice(0, 10)}</div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {getItemAllCategories(post)
+                      .slice(0, 2)
+                      .map((c) => (
+                        <span key={c} className="wts-chip">
+                          {c}
+                        </span>
+                      ))}
+                  </div>
                   <h3 className="wts-card-title">{post.title}</h3>
+                  <div className="wts-card-meta">{post.postDate.slice(0, 10)}</div>
                   <p className="wts-card-meta" style={{ margin: 0, flex: 1 }}>
                     {post.summary}
                   </p>
@@ -292,57 +333,102 @@ export const HomePage: React.FC = () => {
           </div>
           <div style={{ textAlign: 'center', marginTop: 28 }}>
             <Link to="/articles/" className="wts-btn wts-btn--dark-outline">
-              לכל 38 הפוסטים, המחנות והמאמרים <ArrowLeft size={16} />
+              לכל הפוסטים, המחנות והמאמרים <ArrowLeft size={16} />
             </Link>
           </div>
         </div>
       </section>
 
-      {/* 5. RECENT SHISHITRAIL EVENTS */}
-      <section className="wts-section wts-section--warm">
+      {/* 4. RECENT SHISHITRAIL SECTION WITH DISTINCT COLOR BANNER & OUTER SEPARATION (#8) */}
+      <div
+        className="wts-section-banner"
+        style={{
+          background: config.recentShishi.bannerBg,
+          color: config.recentShishi.bannerTextColor,
+        }}
+      >
+        <AnimatedHeading as="h2">{config.recentShishi.title}</AnimatedHeading>
+      </div>
+      <section className="wts-section" style={{ background: config.recentShishi.sectionBg }}>
         <div className="wts-container">
-          <div className="wts-section-head">
-            <h2>שישיטרייל אחרונים</h2>
-            <Link to="/calendar/" className="wts-btn wts-btn--dark-outline">
-              לארכיון ולוח האירועים <ArrowLeft size={16} />
-            </Link>
-          </div>
-          <div className="wts-grid-3">
+          <div className={`wts-grid-cols-${config.recentShishi.columns}`}>
             {recentShishi.map((ev) => (
-              <Link key={ev.id} to={ev.routePath} className="wts-card">
+              <Link
+                key={ev.id}
+                to={ev.routePath}
+                className="wts-card"
+                style={{
+                  background: config.recentShishi.cardBg,
+                  borderColor: config.recentShishi.cardBorderColor,
+                  borderRadius: `${config.recentShishi.cardRadiusPx}px`,
+                }}
+              >
                 {ev.featuredImage ? (
                   <img src={ev.featuredImage} alt={ev.title} className="wts-card-img" />
                 ) : null}
                 <div className="wts-card-body">
-                  <span className="wts-chip">שישיטרייל · {ev.mecStartDate || ev.postDate.slice(0, 10)}</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                    <span className="wts-chip wts-chip--navy">
+                      שישיטרייל · {ev.mecStartDate || ev.postDate.slice(0, 10)}
+                    </span>
+                    {ev.hasGpx ? (
+                      <span className="wts-chip">
+                        <Lock size={11} /> GPX מוגן
+                      </span>
+                    ) : null}
+                  </div>
                   <h3 className="wts-card-title">{ev.title}</h3>
                   <p className="wts-card-meta" style={{ margin: 0 }}>
-                    {ev.summary.slice(0, 120)}
+                    {ev.summary.slice(0, 115)}
                   </p>
                 </div>
               </Link>
             ))}
           </div>
+          <div style={{ textAlign: 'center', marginTop: 26 }}>
+            <Link to="/calendar/" className="wts-btn wts-btn--dark-outline">
+              לכל ארכיון שישיטרייל ולוח האירועים <ArrowLeft size={16} />
+            </Link>
+          </div>
         </div>
       </section>
 
-      {/* 6. WEEKLY ROUTES ("מסלול אחד בשבוע") */}
-      <section className="wts-section">
+      {/* 5. WEEKLY ROUTES ("מסלול אחד בשבוע") WITH DISTINCT COLOR BANNER & OUTER SEPARATION (#9) */}
+      <div
+        className="wts-section-banner"
+        style={{
+          background: config.weeklyRoutes.bannerBg,
+          color: config.weeklyRoutes.bannerTextColor,
+        }}
+      >
+        <AnimatedHeading as="h2">{config.weeklyRoutes.title}</AnimatedHeading>
+      </div>
+      <section className="wts-section" style={{ background: config.weeklyRoutes.sectionBg }}>
         <div className="wts-container">
-          <div className="wts-section-head">
-            <h2>מסלול אחד בשבוע · מסלולי שטח מומלצים</h2>
-            <Link to="/calendar/?tab=weekly" className="wts-btn wts-btn--dark-outline">
-              לכל המסלולים <ArrowLeft size={16} />
-            </Link>
-          </div>
-          <div className="wts-grid-3">
+          <div className={`wts-grid-cols-${config.weeklyRoutes.columns}`}>
             {weeklyRoutes.map((r) => (
-              <Link key={r.id} to={r.routePath} className="wts-card">
+              <Link
+                key={r.id}
+                to={r.routePath}
+                className="wts-card"
+                style={{
+                  background: config.weeklyRoutes.cardBg,
+                  borderColor: config.weeklyRoutes.cardBorderColor,
+                  borderRadius: `${config.weeklyRoutes.cardRadiusPx}px`,
+                }}
+              >
                 {r.featuredImage ? (
                   <img src={r.featuredImage} alt={r.title} className="wts-card-img" />
                 ) : null}
                 <div className="wts-card-body">
-                  <span className="wts-chip wts-chip--navy">מסלול אחד בשבוע</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                    <span className="wts-chip wts-chip--ok">מסלול אחד בשבוע</span>
+                    {r.hasGpx ? (
+                      <span className="wts-chip">
+                        <Lock size={11} /> GPX מוגן
+                      </span>
+                    ) : null}
+                  </div>
                   <h3 className="wts-card-title">{r.title}</h3>
                   <p className="wts-card-meta" style={{ margin: 0 }}>
                     {r.summary.slice(0, 115)}
@@ -351,15 +437,20 @@ export const HomePage: React.FC = () => {
               </Link>
             ))}
           </div>
+          <div style={{ textAlign: 'center', marginTop: 26 }}>
+            <Link to="/calendar/?tab=weekly" className="wts-btn wts-btn--dark-outline">
+              לכל סדרת מסלול אחד בשבוע <ArrowLeft size={16} />
+            </Link>
+          </div>
         </div>
       </section>
 
-      {/* 7. COACH TEAM */}
+      {/* 6. COACH TEAM */}
       {coaches.length > 0 ? (
-        <section className="wts-section wts-section--warm">
+        <section className="wts-section" style={{ background: '#FFFFFF' }}>
           <div className="wts-container">
             <div className="wts-section-head">
-              <h2>צוות המאמנים של WeTrail</h2>
+              <AnimatedHeading as="h2">צוות המאמנים של WeTrail</AnimatedHeading>
               <Link to="/about/" className="wts-btn wts-btn--dark-outline">
                 עוד על המועדון <ArrowLeft size={16} />
               </Link>

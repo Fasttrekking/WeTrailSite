@@ -1,21 +1,31 @@
 import React, { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Menu, Smartphone, X } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Menu, Search, Sliders, Smartphone, X } from 'lucide-react';
+import { useSiteConfig } from '../context/SiteConfigContext';
 
 export const APP_URL = 'https://we-trail-app.vercel.app';
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { config, isAdmin } = useSiteConfig();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
   const { pathname } = useLocation();
+  const navigate = useNavigate();
 
   const navLinks = [
     { to: '/', label: 'דף הבית' },
     { to: '/about/', label: 'אודות' },
     { to: '/calendar/', label: 'לוח אירועים' },
     { to: '/articles/', label: 'מאמרים ומחנות' },
-    { to: '/studio', label: 'ספריית אילן לשכפול' },
     { to: '/2tzur-kesher/', label: 'צור קשר' },
   ];
+
+  const handleHeaderSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchTerm.trim();
+    navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search');
+    setMenuOpen(false);
+  };
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -25,7 +35,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             <img
               src="/icons/wetrail-logo.png"
               alt="WeTrail"
-              style={{ height: 42, width: 'auto', display: 'block' }}
+              style={{ height: 40, width: 'auto', display: 'block' }}
             />
           </Link>
 
@@ -40,6 +50,31 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 {n.label}
               </Link>
             ))}
+
+            {config.search.enabled ? (
+              <form className="wts-header-search" onSubmit={handleHeaderSearch}>
+                <input
+                  type="search"
+                  placeholder="חיפוש באתר..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+                <button type="submit" aria-label="חיפוש">
+                  <Search size={15} />
+                </button>
+              </form>
+            ) : null}
+
+            <Link
+              to="/studio"
+              className={pathname === '/studio' ? 'active' : ''}
+              onClick={() => setMenuOpen(false)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#ffd9cf' }}
+            >
+              <Sliders size={14} />
+              {isAdmin ? 'עיצוב וניהול (אדמין)' : 'ניהול ועיצוב'}
+            </Link>
+
             {menuOpen ? (
               <div style={{ display: 'flex', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
                 <Link to="/2joinus/" className="wts-btn" onClick={() => setMenuOpen(false)}>
@@ -51,7 +86,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                   rel="noopener noreferrer"
                   className="wts-btn wts-btn--outline"
                 >
-                  <Smartphone size={15} /> כניסה ל-WeTrailApp
+                  <Smartphone size={15} /> WeTrailApp
                 </a>
               </div>
             ) : null}
@@ -122,6 +157,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <Link to="/calendar/">לוח אירועים ושישיטרייל</Link>
               <Link to="/wetrail-2026-27-season-events/">אירועי עונת 2026/27</Link>
               <Link to="/articles/">מאמרים, טיפים ומחנות</Link>
+              <Link to="/search">חיפוש מידע באתר</Link>
               <Link to="/שאלות-נפוצות-ריצת-שטח-והרים/">שאלות נפוצות · ריצת שטח והרים</Link>
               <Link to="/מדיניות-פרטיות/">מדיניות פרטיות</Link>
               <div style={{ display: 'flex', gap: 14, marginTop: 10, color: '#d6d2ec' }}>
@@ -159,7 +195,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             }}
           >
             <span>© {new Date().getFullYear()} WeTrail · Run. Hike. Train</span>
-            <span>אתר ביניים מהיר על Vercel · מסונכרן עם WeTrailApp</span>
+            <span>מסונכרן עם WeTrailApp · ניהול ועיצוב עצמי דרך /studio</span>
           </div>
         </div>
       </footer>

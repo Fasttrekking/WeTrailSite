@@ -4,11 +4,14 @@ import { Gift, Search, Smartphone } from 'lucide-react';
 import rawIndex from '../data/siteIndex.json';
 import type { LiveAppEvent, SiteIndexItem } from '../types/site';
 import { APP_URL } from '../components/Layout';
+import { useSiteConfig } from '../context/SiteConfigContext';
+import { AnimatedHeading } from '../components/AnimatedHeading';
 
 const siteIndex = rawIndex as SiteIndexItem[];
 
 export const CalendarPage: React.FC = () => {
   const [params] = useSearchParams();
+  const { canViewItem } = useSiteConfig();
   const [liveEvents, setLiveEvents] = useState<LiveAppEvent[]>([]);
   const [tab, setTab] = useState<'all' | 'shishitrail' | 'weekly' | 'club'>(
     params.get('tab') === 'weekly' ? 'weekly' : 'all'
@@ -25,8 +28,8 @@ export const CalendarPage: React.FC = () => {
   }, []);
 
   const allArchiveEvents = useMemo(
-    () => siteIndex.filter((i) => i.postType === 'mec-events' && i.status === 'publish'),
-    []
+    () => siteIndex.filter((i) => i.postType === 'mec-events' && canViewItem(i)),
+    [canViewItem]
   );
 
   const filteredArchive = useMemo(() => {
@@ -47,7 +50,7 @@ export const CalendarPage: React.FC = () => {
           <span className="wts-chip" style={{ background: 'rgba(226,112,86,0.22)', color: '#ffd9cf' }}>
             לוח אירועים וארכיון מסלולים WeTrail
           </span>
-          <h1>לוח אירועים, שישיטרייל ומסלולים</h1>
+          <AnimatedHeading as="h1">לוח אירועים, שישיטרייל ומסלולים</AnimatedHeading>
           <p style={{ color: '#d6d2ec', maxWidth: 720, margin: 0 }}>
             האירועים הקרובים מסונכרנים חי מאפליקציית WeTrailApp. נקודות המפגש, ניווט Waze וקובצי
             ה-GPX זמינים באפליקציה למנויים ולזכאים.

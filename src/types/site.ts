@@ -10,6 +10,7 @@ export interface SiteIndexItem {
   featuredImage: string;
   summary: string;
   categories: string[];
+  tags?: string[];
   eventSubtype?: 'shishitrail' | 'weekly_route' | 'club_event';
   hasWaze: boolean;
   hasGpx: boolean;
@@ -67,4 +68,96 @@ export interface LiveAppEvent {
   price_member?: number | null;
   grants_shishitrail_count?: number;
   featured?: boolean;
+}
+
+export type HeadingAnimationType = 'slide_up' | 'slide_right' | 'fade' | 'none';
+export type ItemAccessLevel = 'public' | 'members_only' | 'admin_only';
+export type GpxAccessPolicy = 'admin_only' | 'active_member_last_days' | 'active_member_all';
+
+export interface InfoBoxItem {
+  id: string;
+  icon: 'footprints' | 'mountain' | 'compass' | 'sparkles' | 'dumbbell' | 'users';
+  title: string;
+  text: string;
+}
+
+export interface SectionBoxStyle {
+  title: string;
+  bannerBg: string;
+  bannerTextColor: string;
+  sectionBg: string;
+  cardBg: string;
+  cardBorderColor: string;
+  cardRadiusPx: number;
+  columns: 2 | 3 | 4;
+  count: number;
+}
+
+export interface SiteDesignConfig {
+  hero: {
+    videoUrl: string;
+    heightPx: number;
+    overlayOpacity: number;
+    title: string;
+    subtitle: string;
+    regions: string;
+  };
+  headingMotion: {
+    defaultAnimation: HeadingAnimationType;
+    distancePx: number;
+    durationMs: number;
+    perRouteOverrides: Record<string, HeadingAnimationType>;
+  };
+  buttons: {
+    radiusPx: number;
+    bg: string;
+    color: string;
+    hoverBg: string;
+    borderWidthPx: number;
+    borderColor: string;
+  };
+  search: {
+    enabled: boolean;
+    showTypes: {
+      page: boolean;
+      post: boolean;
+      shishitrail: boolean;
+      weekly_route: boolean;
+      club_event: boolean;
+      landing: boolean;
+    };
+  };
+  infoBoxes: {
+    eyebrow: string;
+    heading: string;
+    sectionBg: string;
+    cardBg: string;
+    cardBorderColor: string;
+    cardTextColor: string;
+    accentColor: string;
+    cardRadiusPx: number;
+    columns: 2 | 3 | 6;
+    items: InfoBoxItem[];
+  };
+  recentPosts: SectionBoxStyle & {
+    filterTaxonomy: string; // '' = all, or any category/tag/custom category
+  };
+  recentShishi: SectionBoxStyle;
+  weeklyRoutes: SectionBoxStyle;
+  gpxAccess: {
+    shishitrailPolicy: GpxAccessPolicy;
+    weeklyRoutePolicy: GpxAccessPolicy;
+    activeMemberDays: number;
+    purchaseUrl: string;
+    purchasePrice: number;
+    purchaseLabel: string;
+  };
+  customCategories: string[];
+  itemOverrides: Record<
+    string,
+    {
+      categories?: string[];
+      accessLevel?: ItemAccessLevel;
+    }
+  >;
 }

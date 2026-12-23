@@ -3,24 +3,35 @@ import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import rawIndex from '../data/siteIndex.json';
 import type { SiteIndexItem } from '../types/site';
+import { useSiteConfig } from '../context/SiteConfigContext';
+import { AnimatedHeading } from '../components/AnimatedHeading';
 
 const siteIndex = rawIndex as SiteIndexItem[];
 
 export const ArticlesPage: React.FC = () => {
+  const { canViewItem, getItemAllCategories } = useSiteConfig();
   const [query, setQuery] = useState('');
+  const [selectedCat, setSelectedCat] = useState('');
 
   const posts = useMemo(
-    () => siteIndex.filter((i) => i.postType === 'post' && i.status === 'publish'),
-    []
+    () => siteIndex.filter((i) => i.postType === 'post' && canViewItem(i)),
+    [canViewItem]
   );
+
+  const postCategories = useMemo(() => {
+    const s = new Set<string>();
+    posts.forEach((p) => getItemAllCategories(p).forEach((c) => s.add(c)));
+    return [...s].sort();
+  }, [posts, getItemAllCategories]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return posts;
-    return posts.filter(
-      (p) => p.title.toLowerCase().includes(q) || p.summary.toLowerCase().includes(q)
-    );
-  }, [posts, query]);
+    return posts.filter((p) => {
+      if (selectedCat && !getItemAllCategories(p).includes(selectedCat)) return false;
+      if (!q) return true;
+      return p.title.toLowerCase().includes(q) || p.summary.toLowerCase().includes(q);
+    });
+  }, [posts, query, selectedCat, getItemAllCategories]);
 
   return (
     <div>
@@ -29,7 +40,7 @@ export const ArticlesPage: React.FC = () => {
           <span className="wts-chip" style={{ background: 'rgba(226,112,86,0.22)', color: '#ffd9cf' }}>
             ידע, ניסיון ואירועי עונה
           </span>
-          <h1>מאמרים, טיפים ומחנות אימונים ({posts.length})</h1>
+          <AnimatedHeading as="h1">מאמרים, טיפים ומחנות אימונים ({posts.length})</AnimatedHeading>
           <p style={{ color: '#d6d2ec', maxWidth: 680, margin: 0 }}>
             כל הפוסטים, המדריכים המקצועיים לריצת שטח והרים, ודפי המחנות והמסעות של WeTrail.
           </p>
@@ -38,18 +49,33 @@ export const ArticlesPage: React.FC = () => {
 
       <section className="wts-section">
         <div className="wts-container">
-          <div style={{ position: 'relative', maxWidth: 460, marginBottom: 24 }}>
-            <Search
-              size={18}
-              style={{ position: 'absolute', right: 14, top: 14, color: '#4b476a' }}
-            />
-            <input
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 24 }}>
+            <div style={{ position: 'relative', flex: '1 1 300px', maxWidth: 460 }}>
+              <Search
+                size={18}
+                style={{ position: 'absolute', right: 14, top: 13, color: '#4b476a' }}
+              />
+              <input
+                className="wts-input"
+                style={{ paddingRight: 40 }}
+                placeholder="חיפוש מאמר או מחנה אימונים..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+            <select
               className="wts-input"
-              style={{ paddingRight: 40 }}
-              placeholder="חיפוש מאמר או מחנה אימונים..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
+              style={{ width: 'auto', minWidth: 200 }}
+              value={selectedCat}
+              onChange={(e) => setSelectedCat(e.target.value)}
+            >
+              <option value="">כל הקטגוריות והתגיות</option>
+              {postCategories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="wts-grid-3">
