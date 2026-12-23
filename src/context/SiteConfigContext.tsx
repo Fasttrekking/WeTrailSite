@@ -149,6 +149,7 @@ export const DEFAULT_SITE_CONFIG: SiteDesignConfig = {
     'למנהלת בלבד (מוסתר)',
   ],
   customEventTypes: DEFAULT_SITE_EVENT_TYPES,
+  hiddenCoachIds: [],
   itemOverrides: {},
   builderPages: [
     {
@@ -220,6 +221,7 @@ function mergeConfig(saved?: Partial<SiteDesignConfig> | null): SiteDesignConfig
       });
       return merged;
     })(),
+    hiddenCoachIds: Array.isArray(saved.hiddenCoachIds) ? saved.hiddenCoachIds : [],
     itemOverrides: { ...(saved.itemOverrides || {}) },
     builderPages:
       Array.isArray(saved.builderPages) && saved.builderPages.length > 0

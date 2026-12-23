@@ -35,7 +35,7 @@ import { AnimatedHeading } from '../components/AnimatedHeading';
 import { PageBuilderPanel } from '../components/PageBuilderPanel';
 import { convertSiteDetailToBuilderPage } from '../utils/convertItemToBuilder';
 import { cloneSectionsWithFreshIds, uid } from '../data/builderTemplates';
-import { buildCoachesBuilderPage } from './CoachesPage';
+import { buildCoachesBuilderPage, getCoachItems } from './CoachesPage';
 
 const siteIndex = rawIndex as SiteIndexItem[];
 
@@ -1571,6 +1571,64 @@ export const IlanStudioPage: React.FC = () => {
                           ) : null}
                         </div>
                       </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Coaches Visibility Toggle (Hide/Draft without deleting) */}
+              <div className="wts-card" style={{ padding: 20, marginBottom: 18 }}>
+                <h3 style={{ margin: '0 0 8px', color: '#100836' }}>
+                  👥 ניהול תצוגת צוות המאמנים (הסתרה לטיוטה בלי למחוק)
+                </h3>
+                <p className="wts-card-meta" style={{ marginTop: 0 }}>
+                  סמני אילו מאמנים יוצגו בעמוד <strong>צוות המאמנים שלנו</strong> (`/coaches/`). מאמן
+                  לא מסומן עובר לטיוטה ומוסתר מהגולשים בלי להימחק.
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {getCoachItems().map((coach) => {
+                    const isHidden = (draft.hiddenCoachIds || []).includes(coach.id);
+                    return (
+                      <label
+                        key={coach.id}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          padding: '8px 12px',
+                          background: isHidden ? '#f8f5f5' : '#f5f2fb',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                          <input
+                            type="checkbox"
+                            checked={!isHidden}
+                            onChange={(e) => {
+                              const show = e.target.checked;
+                              setDraft((p) => {
+                                const cur = p.hiddenCoachIds || [];
+                                return {
+                                  ...p,
+                                  hiddenCoachIds: show
+                                    ? cur.filter((id) => id !== coach.id)
+                                    : [...new Set([...cur, coach.id])],
+                                };
+                              });
+                            }}
+                          />
+                          <strong>{coach.title}</strong>
+                        </span>
+                        <span
+                          className="wts-chip"
+                          style={{
+                            background: isHidden ? '#fee2e2' : '#dcfce7',
+                            color: isHidden ? '#991b1b' : '#166534',
+                          }}
+                        >
+                          {isHidden ? 'מוסתר (טיוטה)' : 'מוצג באתר'}
+                        </span>
+                      </label>
                     );
                   })}
                 </div>

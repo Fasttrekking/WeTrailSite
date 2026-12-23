@@ -174,6 +174,7 @@ export interface SiteDesignConfig {
   };
   customCategories: string[];
   customEventTypes?: CustomEventType[];
+  hiddenCoachIds?: string[];
   itemOverrides: Record<
     string,
     {

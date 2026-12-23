@@ -1,10 +1,11 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Users } from 'lucide-react';
 import rawIndex from '../data/siteIndex.json';
 import type { SiteIndexItem } from '../types/site';
 import type { BuilderElement, BuilderPage } from '../types/builder';
 import { useSiteConfig } from '../context/SiteConfigContext';
+import { hasSupabaseConfig } from '../services/supabase';
 import { AnimatedHeading } from '../components/AnimatedHeading';
 import { BuilderRenderer } from '../components/BuilderRenderer';
 import { PageHeroBanner } from '../components/HeroVideoLayer';
@@ -145,7 +146,30 @@ export function buildCoachesBuilderPage(mode: 'edit_existing' | 'duplicate'): Bu
 }
 
 export const CoachesPage: React.FC = () => {
-  const { config, canViewItem } = useSiteConfig();
+  const { config, saveConfig, isAdmin, canViewItem } = useSiteConfig();
+  const [showHiddenInAdmin, setShowHiddenInAdmin] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const canManageCoaches = !hasSupabaseConfig || isAdmin;
+  const hiddenIds = config.hiddenCoachIds || [];
+
+  const toggleCoachVisibility = async (coach: SiteIndexItem) => {
+    setBusyId(coach.id);
+    const isCurrentlyHidden = hiddenIds.includes(coach.id);
+    const nextHidden = isCurrentlyHidden
+      ? hiddenIds.filter((id) => id !== coach.id)
+      : [...hiddenIds, coach.id];
+    const res = await saveConfig({ ...config, hiddenCoachIds: nextHidden });
+    setBusyId(null);
+    const msg = res.ok
+      ? isCurrentlyHidden
+        ? `"${coach.title}" הוחזר/ה לתצוגה באתר!`
+        : `"${coach.title}" הוסתר/ה מהתצוגה (נשמר כטיוטה, לא נמחק)!`
+      : res.message;
+    setToast(msg);
+    window.setTimeout(() => setToast((c) => (c === msg ? null : c)), 3500);
+  };
 
   const customBuilderPage = (config.builderPages || []).find(
     (p) => p.slug.replace(/^\/+|\/+$/g, '').toLowerCase() === 'coaches'
@@ -212,10 +236,15 @@ export const CoachesPage: React.FC = () => {
     );
   }
 
-  const coaches = getCoachItems().filter((c) => canViewItem(c));
+  const allCoaches = getCoachItems();
+  const visibleCoaches = allCoaches.filter(
+    (c) => !hiddenIds.includes(c.id) && canViewItem(c)
+  );
+  const hiddenCoaches = allCoaches.filter((c) => hiddenIds.includes(c.id));
 
   return (
     <div>
+      {toast ? <div className="wts-toast">{toast}</div> : null}
       <PageHeroBanner>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
           <Link
@@ -242,31 +271,139 @@ export const CoachesPage: React.FC = () => {
 
       <section className="wts-section wts-section--warm">
         <div className="wts-container">
+          {canManageCoaches ? (
+            <div
+              className="wts-card"
+              style={{
+                padding: '12px 16px',
+                marginBottom: 22,
+                background: '#100836',
+                color: '#fff',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 10,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ fontSize: 13.5 }}>
+                <strong>ניהול תצוגת מאמנים (אדמין):</strong> לחצי על <strong>"הסתר מהתצוגה"</strong>{' '}
+                בכל כרטיס מאמן כדי להעביר אותו לטיוטה בלי למחוק אותו. מוצגים:{' '}
+                <strong>{visibleCoaches.length}</strong> · מוסתרים (טיוטה):{' '}
+                <strong>{hiddenCoaches.length}</strong>
+              </div>
+              {hiddenCoaches.length > 0 ? (
+                <button
+                  type="button"
+                  className="wts-btn wts-btn--outline"
+                  style={{ padding: '6px 12px', fontSize: 12.5 }}
+                  onClick={() => setShowHiddenInAdmin((v) => !v)}
+                >
+                  {showHiddenInAdmin
+                    ? `הסתר טיוטות מהמסך (${hiddenCoaches.length})`
+                    : `הצג מאמנים מוסתרים (${hiddenCoaches.length})`}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="wts-grid-4">
-            {coaches.map((c) => (
-              <Link
+            {visibleCoaches.map((c) => (
+              <div
                 key={c.id}
-                to={c.routePath}
                 className="wts-card"
-                style={{ borderRadius: `${config.recentPosts.cardRadiusPx}px` }}
+                style={{ borderRadius: `${config.recentPosts.cardRadiusPx}px`, display: 'flex', flexDirection: 'column' }}
               >
-                {c.featuredImage ? (
-                  <img
-                    src={safeHttps(c.featuredImage)}
-                    alt={c.title}
-                    className="wts-card-img"
-                    style={{ height: 240, objectPosition: 'top' }}
-                  />
+                <Link to={c.routePath} style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+                  {c.featuredImage ? (
+                    <img
+                      src={safeHttps(c.featuredImage)}
+                      alt={c.title}
+                      className="wts-card-img"
+                      style={{ height: 240, objectPosition: 'top' }}
+                    />
+                  ) : null}
+                  <div className="wts-card-body">
+                    <h3 className="wts-card-title">{c.title}</h3>
+                    <span style={{ color: '#e27056', fontWeight: 800, fontSize: 14, marginTop: 'auto' }}>
+                      להיכרות עם המאמן/ת ←
+                    </span>
+                  </div>
+                </Link>
+                {canManageCoaches ? (
+                  <div style={{ padding: '0 14px 12px' }}>
+                    <button
+                      type="button"
+                      className="wts-pill"
+                      disabled={busyId === c.id}
+                      onClick={() => toggleCoachVisibility(c)}
+                      style={{
+                        width: '100%',
+                        fontSize: 12,
+                        padding: '6px 10px',
+                        color: '#b42318',
+                        borderColor: 'rgba(180,35,24,0.35)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 5,
+                      }}
+                    >
+                      <EyeOff size={13} /> {busyId === c.id ? 'שומר...' : 'הסתר מהתצוגה (טיוטה)'}
+                    </button>
+                  </div>
                 ) : null}
-                <div className="wts-card-body">
-                  <h3 className="wts-card-title">{c.title}</h3>
-                  <span style={{ color: '#e27056', fontWeight: 800, fontSize: 14, marginTop: 'auto' }}>
-                    להיכרות עם המאמן/ת ←
-                  </span>
-                </div>
-              </Link>
+              </div>
             ))}
           </div>
+
+          {/* Admin-only Hidden / Draft Coaches section so she can restore any coach in 1 click */}
+          {canManageCoaches && showHiddenInAdmin && hiddenCoaches.length > 0 ? (
+            <div style={{ marginTop: 34 }}>
+              <h3 style={{ margin: '0 0 12px', color: '#4b476a', fontSize: 18 }}>
+                מאמנים מוסתרים / בטיוטה ({hiddenCoaches.length}) — גלויים רק לך כאדמין:
+              </h3>
+              <div className="wts-grid-4">
+                {hiddenCoaches.map((c) => (
+                  <div
+                    key={c.id}
+                    className="wts-card"
+                    style={{
+                      opacity: 0.72,
+                      borderStyle: 'dashed',
+                      borderColor: '#9e97be',
+                      display: 'flex',
+                      flexDirection: 'column',
+                    }}
+                  >
+                    {c.featuredImage ? (
+                      <img
+                        src={safeHttps(c.featuredImage)}
+                        alt={c.title}
+                        className="wts-card-img"
+                        style={{ height: 190, objectPosition: 'top', filter: 'grayscale(55%)' }}
+                      />
+                    ) : null}
+                    <div className="wts-card-body">
+                      <span className="wts-chip" style={{ alignSelf: 'flex-start', marginBottom: 4 }}>
+                        מוסתר מהגולשים (טיוטה)
+                      </span>
+                      <h3 className="wts-card-title">{c.title}</h3>
+                      <button
+                        type="button"
+                        className="wts-btn"
+                        disabled={busyId === c.id}
+                        onClick={() => toggleCoachVisibility(c)}
+                        style={{ marginTop: 'auto', padding: '7px 12px', fontSize: 12.5 }}
+                      >
+                        <Eye size={14} /> {busyId === c.id ? 'שומר...' : 'החזר לתצוגה באתר'}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           <div style={{ textAlign: 'center', marginTop: 34, display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link to="/about/" className="wts-btn wts-btn--dark-outline">
