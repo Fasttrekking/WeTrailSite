@@ -30,6 +30,8 @@ import type {
   BuilderPage,
   BuilderSection,
   BuilderTemplate,
+  CustomFormField,
+  CustomFormFieldType,
   TextAlign,
 } from '../types/builder';
 import type { HeadingAnimationType, ItemAccessLevel, SiteDesignConfig, SiteDetailItem, SiteIndexItem } from '../types/site';
@@ -537,9 +539,42 @@ export const PageBuilderPanel: React.FC<Props> = ({
           </div>
         );
 
-      case 'form':
+      case 'form': {
+        const customFields = el.customFields || [];
+        const updateCustomFields = (nextFields: CustomFormField[]) =>
+          onChange({ ...el, customFields: nextFields });
+
+        const addCustomField = () => {
+          updateCustomFields([
+            ...customFields,
+            {
+              id: uid('cf'),
+              label: 'שדה חדש',
+              type: 'text',
+              required: false,
+              placeholder: '',
+              options: ['אפשרות 1', 'אפשרות 2'],
+            },
+          ]);
+        };
+
+        const patchCustomField = (idx: number, patch: Partial<CustomFormField>) => {
+          updateCustomFields(
+            customFields.map((f, i) => (i === idx ? { ...f, ...patch } : f))
+          );
+        };
+
+        const moveCustomField = (idx: number, dir: -1 | 1) => {
+          const target = idx + dir;
+          if (target < 0 || target >= customFields.length) return;
+          const copy = [...customFields];
+          const [moved] = copy.splice(idx, 1);
+          copy.splice(target, 0, moved);
+          updateCustomFields(copy);
+        };
+
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="wts-grid-3">
               <div>
                 <label className="wts-label">שם האירוע (ייפתח גיליון בשם זה ב-Google Sheets!)</label>
@@ -566,7 +601,9 @@ export const PageBuilderPanel: React.FC<Props> = ({
                 />
               </div>
             </div>
+
             <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 13.5 }}>
+              <span style={{ fontWeight: 800, color: '#100836' }}>שדות קבועים בטופס:</span>
               <label>
                 <input
                   type="checkbox"
@@ -600,8 +637,140 @@ export const PageBuilderPanel: React.FC<Props> = ({
                 הערות
               </label>
             </div>
+
+            {/* DYNAMIC CUSTOM FORM FIELDS BUILDER */}
+            <div
+              style={{
+                borderTop: '1px solid var(--wts-border)',
+                paddingTop: 10,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <strong style={{ fontSize: 13.5, color: '#100836' }}>
+                  שדות נוספים מותאמים אישית ({customFields.length}) — כל שדה הופך אוטומטית לעמודה ב-Google Sheets!
+                </strong>
+                <button
+                  type="button"
+                  className="wts-btn"
+                  style={{ padding: '6px 12px', fontSize: 12.5 }}
+                  onClick={addCustomField}
+                >
+                  <Plus size={14} /> הוספת שדה חדש לטופס
+                </button>
+              </div>
+
+              {customFields.map((cf, cfIdx) => (
+                <div
+                  key={cf.id}
+                  style={{
+                    background: '#fff',
+                    border: '1px solid var(--wts-border)',
+                    padding: 10,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <input
+                      className="wts-input"
+                      style={{ flex: '1 1 180px' }}
+                      placeholder="שם השדה (למשל: קבוצת מרחק / העדפת לינה)"
+                      value={cf.label}
+                      onChange={(e) => patchCustomField(cfIdx, { label: e.target.value })}
+                    />
+                    <select
+                      className="wts-input"
+                      style={{ width: 'auto', minWidth: 170 }}
+                      value={cf.type}
+                      onChange={(e) =>
+                        patchCustomField(cfIdx, {
+                          type: e.target.value as CustomFormFieldType,
+                        })
+                      }
+                    >
+                      <option value="text">טקסט קצר (Text)</option>
+                      <option value="textarea">טקסט ארוך / פסקה (Textarea)</option>
+                      <option value="number">מספר (Number)</option>
+                      <option value="tel">טלפון (Tel)</option>
+                      <option value="email">אימייל (Email)</option>
+                      <option value="date">תאריך (Date)</option>
+                      <option value="select">רשימה נפתחת (Select)</option>
+                      <option value="radio">בחירה אחת (Radio)</option>
+                      <option value="checkbox">תיבת סימון / אישור (Checkbox)</option>
+                    </select>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 13, fontWeight: 700 }}>
+                      <input
+                        type="checkbox"
+                        checked={cf.required}
+                        onChange={(e) => patchCustomField(cfIdx, { required: e.target.checked })}
+                      />
+                      חובה
+                    </label>
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <button
+                        type="button"
+                        className="wts-pill"
+                        style={{ padding: '4px 7px' }}
+                        title="הזז למעלה"
+                        onClick={() => moveCustomField(cfIdx, -1)}
+                      >
+                        <ArrowUp size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className="wts-pill"
+                        style={{ padding: '4px 7px' }}
+                        title="הזז למטה"
+                        onClick={() => moveCustomField(cfIdx, 1)}
+                      >
+                        <ArrowDown size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className="wts-pill"
+                        style={{ padding: '4px 7px', color: '#b42318' }}
+                        title="מחיקת שדה"
+                        onClick={() =>
+                          updateCustomFields(customFields.filter((_, i) => i !== cfIdx))
+                        }
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {cf.type === 'select' || cf.type === 'radio' ? (
+                    <input
+                      className="wts-input"
+                      placeholder="אפשרויות בחירה מופרדות בפסיק (למשל: 10 ק״מ, 18 ק״מ, Fast Trekking)"
+                      value={(cf.options || []).join(', ')}
+                      onChange={(e) =>
+                        patchCustomField(cfIdx, {
+                          options: e.target.value
+                            .split(',')
+                            .map((x) => x.trim())
+                            .filter(Boolean),
+                        })
+                      }
+                    />
+                  ) : cf.type !== 'checkbox' && cf.type !== 'date' ? (
+                    <input
+                      className="wts-input"
+                      placeholder="טקסט עזר בתוך השדה (Placeholder · אופציונלי)"
+                      value={cf.placeholder || ''}
+                      onChange={(e) => patchCustomField(cfIdx, { placeholder: e.target.value })}
+                    />
+                  ) : null}
+                </div>
+              ))}
+            </div>
           </div>
         );
+      }
 
       case 'spacer':
         return (

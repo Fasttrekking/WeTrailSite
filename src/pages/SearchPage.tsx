@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { ArrowRight, Search } from 'lucide-react';
 import rawIndex from '../data/siteIndex.json';
 import type { SiteIndexItem } from '../types/site';
 import { useSiteConfig } from '../context/SiteConfigContext';
@@ -52,6 +52,20 @@ export const SearchPage: React.FC = () => {
   return (
     <div>
       <PageHeroBanner>
+        <Link
+          to="/"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            color: '#ffd9cf',
+            fontSize: 14,
+            fontWeight: 700,
+            marginBottom: 10,
+          }}
+        >
+          <ArrowRight size={15} /> חזרה לדף הבית
+        </Link>
         <AnimatedHeading as="h1">חיפוש מידע באתר WeTrail</AnimatedHeading>
         <p style={{ color: '#d6d2ec', margin: 0 }}>
           חיפוש מהיר במאמרים, מחנות, מסלולי שטח ועמודי המועדון (מותאם לסוגי העמודים שאישרתם

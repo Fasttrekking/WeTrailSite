@@ -136,6 +136,7 @@ const ElementRenderer: React.FC<{ el: BuilderElement }> = ({ el }) => {
             showCity={el.showCity}
             showShirtSize={el.showShirtSize}
             showNotes={el.showNotes}
+            customFields={el.customFields || []}
           />
         </div>
       );

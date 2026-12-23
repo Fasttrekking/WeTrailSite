@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { ArrowRight, Search } from 'lucide-react';
 import rawIndex from '../data/siteIndex.json';
 import type { SiteIndexItem } from '../types/site';
 import { useSiteConfig } from '../context/SiteConfigContext';
@@ -37,9 +37,25 @@ export const ArticlesPage: React.FC = () => {
   return (
     <div>
       <PageHeroBanner>
-        <span className="wts-chip" style={{ background: 'rgba(226,112,86,0.22)', color: '#ffd9cf' }}>
-          ידע, ניסיון ואירועי עונה
-        </span>
+        <Link
+          to="/"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            color: '#ffd9cf',
+            fontSize: 14,
+            fontWeight: 700,
+            marginBottom: 10,
+          }}
+        >
+          <ArrowRight size={15} /> חזרה לדף הבית
+        </Link>
+        <div>
+          <span className="wts-chip" style={{ background: 'rgba(226,112,86,0.22)', color: '#ffd9cf' }}>
+            ידע, ניסיון ואירועי עונה
+          </span>
+        </div>
         <AnimatedHeading as="h1">מאמרים, טיפים ומחנות אימונים ({posts.length})</AnimatedHeading>
         <p style={{ color: '#d6d2ec', maxWidth: 680, margin: 0 }}>
           כל הפוסטים, המדריכים המקצועיים לריצת שטח והרים, ודפי המחנות והמסעות של WeTrail.

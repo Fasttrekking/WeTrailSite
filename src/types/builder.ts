@@ -52,6 +52,26 @@ export interface BuilderVideoElement {
   borderRadiusPx: number;
 }
 
+export type CustomFormFieldType =
+  | 'text'
+  | 'textarea'
+  | 'number'
+  | 'tel'
+  | 'email'
+  | 'date'
+  | 'select'
+  | 'radio'
+  | 'checkbox';
+
+export interface CustomFormField {
+  id: string;
+  label: string;
+  type: CustomFormFieldType;
+  required: boolean;
+  placeholder?: string;
+  options?: string[];
+}
+
 export interface BuilderFormElement {
   id: string;
   type: 'form';
@@ -62,6 +82,7 @@ export interface BuilderFormElement {
   showCity: boolean;
   showShirtSize: boolean;
   showNotes: boolean;
+  customFields?: CustomFormField[];
 }
 
 export interface BuilderSpacerElement {

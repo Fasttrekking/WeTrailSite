@@ -14,7 +14,7 @@ const LOCAL_CONFIG_KEY = 'wetrail_site_design_config_v1';
 export const DEFAULT_SITE_CONFIG: SiteDesignConfig = {
   hero: {
     videoUrl: 'https://youtu.be/O8xk9J5cTss',
-    defaultInnerVideoUrl: '',
+    defaultInnerVideoUrl: 'https://youtu.be/O8xk9J5cTss',
     pageVideos: {},
     heightPx: 640,
     overlayOpacity: 0.42,

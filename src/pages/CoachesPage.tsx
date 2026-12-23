@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Users } from 'lucide-react';
 import rawIndex from '../data/siteIndex.json';
 import type { SiteIndexItem } from '../types/site';
 import type { BuilderElement, BuilderPage } from '../types/builder';
@@ -217,7 +217,14 @@ export const CoachesPage: React.FC = () => {
   return (
     <div>
       <PageHeroBanner>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+          <Link
+            to="/"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#ffd9cf', fontSize: 14, fontWeight: 700 }}
+          >
+            <ArrowRight size={15} /> חזרה לדף הבית
+          </Link>
+          <span style={{ color: '#9e97be' }}>/</span>
           <Link to="/about/" style={{ color: '#ffd9cf', fontSize: 14, fontWeight: 700 }}>
             אודות
           </Link>

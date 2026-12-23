@@ -62,8 +62,10 @@ export interface LiveAppEvent {
   kind: 'regular' | 'shishitrail' | 'premium_event';
   title: string;
   description?: string;
+  trainer_name?: string;
   starts_at: string;
   ends_at: string;
+  is_recurring?: boolean;
   cover_image_url?: string | null;
   landing_url?: string | null;
   price_regular?: number | null;
