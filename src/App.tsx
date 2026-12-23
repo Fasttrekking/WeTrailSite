@@ -9,6 +9,7 @@ import { SearchPage } from './pages/SearchPage';
 import { IlanStudioPage } from './pages/IlanStudioPage';
 import { CoachesPage } from './pages/CoachesPage';
 import { ArchivePage } from './pages/ArchivePage';
+import { LiveEventPage } from './pages/LiveEventPage';
 import { DynamicContentPage } from './pages/DynamicContentPage';
 
 export const App: React.FC = () => {
@@ -24,6 +25,8 @@ export const App: React.FC = () => {
             <Route path="/archive/" element={<ArchivePage />} />
             <Route path="/archive/:typeSlug" element={<ArchivePage />} />
             <Route path="/archive/:typeSlug/" element={<ArchivePage />} />
+            <Route path="/event/:id" element={<LiveEventPage />} />
+            <Route path="/event/:id/" element={<LiveEventPage />} />
             <Route path="/events" element={<Navigate to="/calendar/" replace />} />
             <Route path="/events/" element={<Navigate to="/calendar/" replace />} />
             <Route path="/articles" element={<ArticlesPage />} />

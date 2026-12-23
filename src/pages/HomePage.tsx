@@ -344,15 +344,25 @@ export const HomePage: React.FC = () => {
                       <p className="wts-card-meta" style={{ flex: 1 }}>
                         {ev.description?.slice(0, 140)}
                       </p>
-                      <a
-                        href={ev.landing_url || APP_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="wts-btn"
-                        style={{ width: '100%' }}
-                      >
-                        לפרטים והרשמה
-                      </a>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 'auto' }}>
+                        <Link
+                          to={`/event/${ev.id}/`}
+                          className="wts-btn"
+                          style={{ flex: 1 }}
+                        >
+                          לפרטים על האירוע
+                        </Link>
+                        <a
+                          href={ev.landing_url || APP_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="wts-btn wts-btn--dark-outline"
+                          style={{ padding: '10px 12px' }}
+                          title="רישום באפליקציה"
+                        >
+                          <Smartphone size={15} />
+                        </a>
+                      </div>
                     </div>
                   </article>
                 ))}

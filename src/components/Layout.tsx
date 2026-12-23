@@ -30,6 +30,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     isHome ||
     pathname.startsWith('/calendar') ||
     pathname.startsWith('/archive') ||
+    pathname.startsWith('/event/') ||
     pathname.startsWith('/articles') ||
     pathname.startsWith('/search');
 

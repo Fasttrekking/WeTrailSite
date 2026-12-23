@@ -2,10 +2,17 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Archive, ArrowLeft, ArrowRight, Calendar, Lock, Search } from 'lucide-react';
 import rawIndex from '../data/siteIndex.json';
-import { DEFAULT_SITE_EVENT_TYPES, type CustomEventType, type SiteIndexItem } from '../types/site';
+import {
+  DEFAULT_SITE_EVENT_TYPES,
+  type CustomEventType,
+  type LiveAppEvent,
+  type SiteIndexItem,
+} from '../types/site';
+import { APP_URL } from '../components/Layout';
 import { useSiteConfig } from '../context/SiteConfigContext';
 import { AnimatedHeading } from '../components/AnimatedHeading';
 import { PageHeroBanner } from '../components/HeroVideoLayer';
+import { supabase } from '../services/supabase';
 
 const siteIndex = rawIndex as SiteIndexItem[];
 
@@ -36,6 +43,37 @@ export const ArchivePage: React.FC = () => {
   const navigate = useNavigate();
   const { config, canViewItem, getItemAllCategories } = useSiteConfig();
   const [query, setQuery] = useState('');
+  const [livePastEvents, setLivePastEvents] = useState<LiveAppEvent[]>([]);
+
+  // Auto-grow Archive with all past events created in WeTrailApp!
+  useEffect(() => {
+    let active = true;
+    const loadPast = async () => {
+      let loaded: LiveAppEvent[] = [];
+      if (supabase) {
+        try {
+          const { data, error } = await supabase.rpc('get_public_archive_events');
+          if (!error && Array.isArray(data)) loaded = data as LiveAppEvent[];
+        } catch {
+          // fallback
+        }
+      }
+      if (loaded.length === 0) {
+        try {
+          const r = await fetch(`${APP_URL}/api/public-events?scope=archive`);
+          const d = await r.json();
+          if (Array.isArray(d?.events)) loaded = d.events;
+        } catch {
+          // ignore
+        }
+      }
+      if (active) setLivePastEvents(loaded);
+    };
+    void loadPast();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const eventTypes: CustomEventType[] = useMemo(() => {
     const list = [...DEFAULT_SITE_EVENT_TYPES];
@@ -62,10 +100,37 @@ export const ArchivePage: React.FC = () => {
       : 'ארכיון אירועים ומסלולים · WeTrail';
   }, [activeType]);
 
-  const allArchiveItems = useMemo(
-    () => siteIndex.filter((i) => i.postType === 'mec-events' && canViewItem(i)),
-    [canViewItem]
-  );
+  const allArchiveItems = useMemo(() => {
+    const wpItems = siteIndex.filter((i) => i.postType === 'mec-events' && canViewItem(i));
+    const liveAsArchive: SiteIndexItem[] = livePastEvents.map((ev) => {
+      const slug = ev.event_type_slug || (ev.kind === 'premium_event' ? 'other_events' : ev.kind);
+      return {
+        id: `live-${ev.id}`,
+        postType: 'mec-events',
+        status: 'publish',
+        title: ev.title,
+        slug,
+        routePath: `/event/${ev.id}/`,
+        postDate: ev.starts_at,
+        mecStartDate: ev.starts_at.slice(0, 10),
+        featuredImage: ev.cover_image_url || '',
+        summary: ev.description || '',
+        categories: [slug],
+        eventSubtype:
+          slug === 'shishitrail'
+            ? 'shishitrail'
+            : slug === 'weekly_route'
+              ? 'weekly_route'
+              : 'club_event',
+        hasWaze: false,
+        hasGpx: Boolean(ev.has_gpx),
+        hasAllTrails: false,
+        hasUpay: false,
+        contentFile: '',
+      };
+    });
+    return [...liveAsArchive, ...wpItems];
+  }, [canViewItem, livePastEvents]);
 
   const countForType = (slug: string) =>
     allArchiveItems.filter((item) =>

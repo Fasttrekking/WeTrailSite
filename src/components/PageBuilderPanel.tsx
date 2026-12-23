@@ -44,6 +44,7 @@ import {
 } from '../data/builderTemplates';
 import { convertSiteDetailToBuilderPage } from '../utils/convertItemToBuilder';
 import { BuilderRenderer } from './BuilderRenderer';
+import { supabase } from '../services/supabase';
 
 const siteIndex = rawIndex as SiteIndexItem[];
 
@@ -131,6 +132,13 @@ export const PageBuilderPanel: React.FC<Props> = ({
   const [newPageTitle, setNewPageTitle] = useState('');
   const [newPageSlug, setNewPageSlug] = useState('');
   const [showNewPageForm, setShowNewPageForm] = useState(false);
+  const [showAppSyncForm, setShowAppSyncForm] = useState(false);
+  const [syncDate, setSyncDate] = useState('');
+  const [syncPriceReg, setSyncPriceReg] = useState('');
+  const [syncPriceMem, setSyncPriceMem] = useState('');
+  const [syncGifts, setSyncGifts] = useState('5');
+  const [syncFeatured, setSyncFeatured] = useState(true);
+  const [syncBusy, setSyncBusy] = useState(false);
 
   // Inline word-link helper state for Text blocks
   const textAreaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
@@ -1877,12 +1885,167 @@ export const PageBuilderPanel: React.FC<Props> = ({
             </Link>
             <button
               type="button"
+              className="wts-btn"
+              style={{ padding: '6px 12px', fontSize: 12.5 }}
+              onClick={() => setShowAppSyncForm((v) => !v)}
+            >
+              🚀 פרסם דף נחיתה זה גם ב-WeTrailApp
+            </button>
+            <button
+              type="button"
               className="wts-pill"
               style={{ color: '#b42318' }}
               onClick={handleDeleteActivePage}
             >
               <Trash2 size={13} style={{ verticalAlign: 'middle' }} /> מחיקת עמוד
             </button>
+
+            {/* 1-Click Sync Landing Page to WeTrailApp (appears in App Calendar & Featured General Info!) */}
+            {showAppSyncForm ? (
+              <div
+                style={{
+                  width: '100%',
+                  marginTop: 6,
+                  padding: 12,
+                  background: '#100836',
+                  color: '#fff',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                }}
+              >
+                <div style={{ fontWeight: 800, fontSize: 14 }}>
+                  🚀 פרסום דף הנחיתה "{activePage.title}" גם באפליקציית WeTrailApp (כולל לוח אירועים ומידע כללי):
+                </div>
+                <div className="wts-grid-4">
+                  <div>
+                    <label className="wts-label" style={{ color: '#ffd9cf', marginTop: 0 }}>
+                      תאריך ושעת האירוע *
+                    </label>
+                    <input
+                      type="datetime-local"
+                      dir="ltr"
+                      className="wts-input"
+                      value={syncDate}
+                      onChange={(e) => setSyncDate(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="wts-label" style={{ color: '#ffd9cf', marginTop: 0 }}>
+                      מחיר רגיל (₪)
+                    </label>
+                    <input
+                      type="number"
+                      className="wts-input"
+                      placeholder="למשל 450"
+                      value={syncPriceReg}
+                      onChange={(e) => setSyncPriceReg(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="wts-label" style={{ color: '#ffd9cf', marginTop: 0 }}>
+                      מחיר מנוי (₪)
+                    </label>
+                    <input
+                      type="number"
+                      className="wts-input"
+                      placeholder="למשל 350"
+                      value={syncPriceMem}
+                      onChange={(e) => setSyncPriceMem(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="wts-label" style={{ color: '#ffd9cf', marginTop: 0 }}>
+                      מתנות שישיטרייל
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={30}
+                      className="wts-input"
+                      value={syncGifts}
+                      onChange={(e) => setSyncGifts(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <label style={{ fontSize: 13, fontWeight: 700 }}>
+                    <input
+                      type="checkbox"
+                      checked={syncFeatured}
+                      onChange={(e) => setSyncFeatured(e.target.checked)}
+                    />{' '}
+                    ⭐ הדגש בצבע בולט בראש עמוד "מידע כללי" באפליקציה
+                  </label>
+                  <button
+                    type="button"
+                    className="wts-btn"
+                    disabled={syncBusy || !syncDate}
+                    onClick={async () => {
+                      if (!supabase) {
+                        showToast('יש לחבר Supabase כדי לסנכרן לאפליקציה.');
+                        return;
+                      }
+                      setSyncBusy(true);
+                      try {
+                        const startIso = new Date(syncDate).toISOString();
+                        const endIso = new Date(new Date(syncDate).getTime() + 4 * 3600000).toISOString();
+                        const landingFullUrl = `${window.location.origin}/${activePage.slug}/`;
+                        const firstImg = activePage.sections
+                          .flatMap((s) => s.elements)
+                          .find((e) => e.type === 'image' && e.url);
+                        const firstText = activePage.sections
+                          .flatMap((s) => s.elements)
+                          .find((e) => e.type === 'text' && e.content);
+
+                        const { error } = await supabase.from('classes').insert({
+                          kind: 'premium_event',
+                          title: activePage.title,
+                          description:
+                            firstText && firstText.type === 'text'
+                              ? firstText.content.slice(0, 320)
+                              : activePage.title,
+                          starts_at: startIso,
+                          ends_at: endIso,
+                          capacity: 50,
+                          status: 'scheduled',
+                          cover_image_url:
+                            firstImg && firstImg.type === 'image' ? firstImg.url : null,
+                          gpx_files: { files: [], eventTypeSlug: 'other_events' },
+                          registration_mode: 'external',
+                          landing_url: landingFullUrl,
+                          pricing_mode: 'paid_for_all',
+                          price_regular: syncPriceReg ? Number(syncPriceReg) : null,
+                          price_member: syncPriceMem ? Number(syncPriceMem) : null,
+                          grants_shishitrail_count: Math.max(0, Number(syncGifts) || 0),
+                          featured: syncFeatured,
+                          publish_to_app: true,
+                          publish_to_website: true,
+                        });
+                        if (error) {
+                          showToast(`שגיאה בסנכרון לאפליקציה: ${error.message}`);
+                        } else {
+                          showToast(`דף הנחיתה "${activePage.title}" פורסם בהצלחה גם ב-WeTrailApp!`);
+                          setShowAppSyncForm(false);
+                        }
+                      } finally {
+                        setSyncBusy(false);
+                      }
+                    }}
+                  >
+                    {syncBusy ? 'מפרסם...' : 'פרסם עכשיו גם באפליקציה'}
+                  </button>
+                  <button
+                    type="button"
+                    className="wts-btn wts-btn--outline"
+                    style={{ padding: '6px 12px', fontSize: 12.5 }}
+                    onClick={() => setShowAppSyncForm(false)}
+                  >
+                    ביטול
+                  </button>
+                </div>
+              </div>
+            ) : null}
 
             {/* Direct Page Hero Background Video bar (always keeps title + "חזרה לדף הבית" on top of video!) */}
             <div

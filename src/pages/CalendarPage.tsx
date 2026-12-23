@@ -272,15 +272,25 @@ export const CalendarPage: React.FC = () => {
             </p>
           ) : null}
 
-          <a
-            href={ev.landing_url || APP_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="wts-btn"
-            style={{ marginTop: 'auto' }}
-          >
-            <Smartphone size={15} /> לפרטים, מיקום והרשמה באפליקציה
-          </a>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 'auto' }}>
+            <Link
+              to={`/event/${ev.id}/`}
+              className="wts-btn"
+              style={{ flex: 1 }}
+            >
+              לפרטים על האירוע
+            </Link>
+            <a
+              href={ev.landing_url || APP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="wts-btn wts-btn--dark-outline"
+              style={{ padding: '9px 12px', fontSize: 13 }}
+              title="לרישום וניווט באפליקציית WeTrailApp"
+            >
+              <Smartphone size={15} /> רישום באפליקציה
+            </a>
+          </div>
         </div>
       </article>
     );

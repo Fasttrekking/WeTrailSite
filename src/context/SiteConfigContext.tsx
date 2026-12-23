@@ -253,6 +253,7 @@ export interface SiteAuthUser {
   name: string;
   role: 'member' | 'trainer' | 'admin';
   isActiveSubscriber: boolean;
+  subscriptionPeriods?: { startDate: string; endDate?: string; active: boolean }[];
 }
 
 interface SiteConfigContextValue {
@@ -360,18 +361,26 @@ export const SiteConfigProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           supabase!.from('members').select('id, email, name, role').eq('id', uid).maybeSingle(),
           supabase!
             .from('subscriptions')
-            .select('id, status, payment_verified')
+            .select('id, status, payment_verified, start_date, paid_through, ends_at')
             .eq('member_id', uid)
-            .eq('payment_verified', true)
-            .in('status', ['active', 'cancellation_pending']),
+            .eq('payment_verified', true),
         ]);
         if (!active) return;
+        const verifiedSubs = Array.isArray(subs) ? subs : [];
+        const hasActiveSub = verifiedSubs.some(
+          (s: any) => s.status === 'active' || s.status === 'cancellation_pending'
+        );
         setAuthUser({
           id: uid,
           email: member?.email || email || '',
           name: member?.name || (email ? email.split('@')[0] : 'משתמש'),
           role: (member?.role as SiteAuthUser['role']) || 'member',
-          isActiveSubscriber: Boolean(subs && subs.length > 0),
+          isActiveSubscriber: hasActiveSub,
+          subscriptionPeriods: verifiedSubs.map((s: any) => ({
+            startDate: s.start_date,
+            endDate: s.paid_through || s.ends_at || undefined,
+            active: s.status === 'active' || s.status === 'cancellation_pending',
+          })),
         });
       } catch {
         if (active) setAuthUser(null);
@@ -507,6 +516,21 @@ export const SiteConfigProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     if (policy === 'admin_only') return false;
     if (!isActiveMember) return false;
+
+    // Enforce exact subscription validity period: event date MUST fall within a verified subscription window!
+    const periods = authUser?.subscriptionPeriods || [];
+    if (eventDateIso && periods.length > 0) {
+      const evTime = new Date(eventDateIso).getTime();
+      if (!Number.isNaN(evTime)) {
+        const covered = periods.some((p) => {
+          const s = new Date(p.startDate).getTime();
+          const e = p.endDate ? new Date(p.endDate).getTime() : p.active ? Date.now() : s;
+          return evTime >= s && evTime <= e + 86400000;
+        });
+        if (!covered) return false;
+      }
+    }
+
     if (policy === 'active_member_all') return true;
 
     // active_member_last_days: ONLY events from the last N days (e.g. 30 days)

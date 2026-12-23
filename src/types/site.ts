@@ -86,6 +86,8 @@ export interface LiveAppEvent {
   price_member?: number | null;
   grants_shishitrail_count?: number;
   featured?: boolean;
+  has_gpx?: boolean;
+  route_summaries?: { label: string; distanceKm?: string; elevationGainM?: string }[];
 }
 
 export type HeadingAnimationType = 'slide_up' | 'slide_right' | 'fade' | 'none';
