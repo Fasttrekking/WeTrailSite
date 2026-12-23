@@ -72,6 +72,10 @@ export const IlanStudioPage: React.FC = () => {
   const [overrideRoute, setOverrideRoute] = useState('/about/');
   const [overrideAnim, setOverrideAnim] = useState<HeadingAnimationType>('slide_up');
 
+  // Per-route Hero video inputs
+  const [videoRoute, setVideoRoute] = useState('/about/');
+  const [videoUrlInput, setVideoUrlInput] = useState('');
+
   // Custom category creator
   const [newCategoryName, setNewCategoryName] = useState('');
   const [catSearch, setCatSearch] = useState('');
@@ -192,7 +196,13 @@ export const IlanStudioPage: React.FC = () => {
       fetch(`/content/${matchedItem.contentFile}`)
         .then((r) => r.json())
         .then((detail: SiteDetailItem) => {
-          const converted = convertSiteDetailToBuilderPage(detail, mode);
+          const existingHeroVid =
+            Object.entries(config.hero.pageVideos || {}).find(
+              ([rt]) => norm(rt) === norm(detail.routePath)
+            )?.[1] ||
+            config.hero.defaultInnerVideoUrl ||
+            '';
+          const converted = convertSiteDetailToBuilderPage(detail, mode, existingHeroVid);
           let targetId = converted.id;
           setDraft((prev) => {
             const already =
@@ -415,7 +425,7 @@ export const IlanStudioPage: React.FC = () => {
 
   if (!canAccessStudio) {
     return (
-      <div className="wts-container" style={{ padding: '64px 20px', maxWidth: 480 }}>
+      <div className="wts-container" style={{ padding: '112px 20px 64px', maxWidth: 480 }}>
         {toast ? <div className="wts-toast">{toast}</div> : null}
         <div className="wts-card" style={{ padding: 28, background: '#100836', color: '#fff' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
@@ -690,6 +700,167 @@ export const IlanStudioPage: React.FC = () => {
                       style={{ width: '100%' }}
                     />
                   </div>
+                </div>
+
+                {/* Global + Per-Page Hero Video on ALL Pages */}
+                <div
+                  style={{
+                    marginTop: 18,
+                    paddingTop: 16,
+                    borderTop: '1px solid var(--wts-border)',
+                  }}
+                >
+                  <div style={{ fontWeight: 800, color: '#100836', marginBottom: 6 }}>
+                    🎬 וידאו רקע בעמודים הפנימיים (בכל העמודים באתר)
+                  </div>
+                  <div className="wts-card-meta" style={{ marginBottom: 10 }}>
+                    אפשר להפעיל וידאו רקע אוטומטי לכל העמודים הפנימיים, להגדיר וידאו ייעודי לכל
+                    עמוד בנפרד כאן למטה, או להוסיף וידאו רקע ישירות בתוך כל אזור בבונה העמודים.
+                  </div>
+
+                  <label className="wts-label">
+                    וידאו רקע ברירת מחדל לכל העמודים הפנימיים (השאירי ריק לרקע כהה קלאסי)
+                  </label>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <input
+                      className="wts-input"
+                      dir="ltr"
+                      style={{ flex: '1 1 280px' }}
+                      placeholder="https://youtu.be/... (אופציונלי — יופיע בראש כל העמודים הפנימיים)"
+                      value={draft.hero.defaultInnerVideoUrl || ''}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          hero: { ...p.hero, defaultInnerVideoUrl: e.target.value },
+                        }))
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="wts-btn wts-btn--dark-outline"
+                      style={{ padding: '9px 14px', fontSize: 13 }}
+                      onClick={() =>
+                        setDraft((p) => ({
+                          ...p,
+                          hero: { ...p.hero, defaultInnerVideoUrl: p.hero.videoUrl },
+                        }))
+                      }
+                    >
+                      הפעל וידאו דף הבית בכל העמודים
+                    </button>
+                    {draft.hero.defaultInnerVideoUrl ? (
+                      <button
+                        type="button"
+                        className="wts-pill"
+                        style={{ color: '#b42318' }}
+                        onClick={() =>
+                          setDraft((p) => ({
+                            ...p,
+                            hero: { ...p.hero, defaultInnerVideoUrl: '' },
+                          }))
+                        }
+                      >
+                        נקה
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <label className="wts-label" style={{ marginTop: 14 }}>
+                    וידאו רקע ייעודי לעמוד ספציפי (למשל /about/ , /coaches/ , /calendar/ או כל עמוד/פוסט/אירוע)
+                  </label>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <input
+                      className="wts-input"
+                      dir="ltr"
+                      list="wetrail-video-routes"
+                      style={{ flex: '0 1 210px' }}
+                      placeholder="/about/"
+                      value={videoRoute}
+                      onChange={(e) => setVideoRoute(e.target.value)}
+                    />
+                    <datalist id="wetrail-video-routes">
+                      <option value="/about/" />
+                      <option value="/coaches/" />
+                      <option value="/calendar/" />
+                      <option value="/articles/" />
+                      <option value="/2joinus/" />
+                      <option value="/2tzur-kesher/" />
+                      <option value="/search" />
+                    </datalist>
+                    <input
+                      className="wts-input"
+                      dir="ltr"
+                      style={{ flex: '1 1 240px' }}
+                      placeholder="קישור YouTube לעמוד זה"
+                      value={videoUrlInput}
+                      onChange={(e) => setVideoUrlInput(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="wts-pill"
+                      onClick={() => setVideoUrlInput(draft.hero.videoUrl)}
+                    >
+                      וידאו דף הבית
+                    </button>
+                    <button
+                      type="button"
+                      className="wts-btn"
+                      style={{ padding: '9px 14px', fontSize: 13 }}
+                      onClick={() => {
+                        const rt = videoRoute.trim();
+                        const url = videoUrlInput.trim();
+                        if (!rt || !url) return;
+                        setDraft((p) => ({
+                          ...p,
+                          hero: {
+                            ...p.hero,
+                            pageVideos: { ...(p.hero.pageVideos || {}), [rt]: url },
+                          },
+                        }));
+                        setVideoUrlInput('');
+                        showToast(`נוסף וידאו רקע לעמוד ${rt} — לחצי שמירה ופרסום!`);
+                      }}
+                    >
+                      <Plus size={14} /> הוסף לעמוד
+                    </button>
+                  </div>
+
+                  {Object.keys(draft.hero.pageVideos || {}).length > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
+                      {Object.entries(draft.hero.pageVideos || {}).map(([rt, url]) => (
+                        <div
+                          key={rt}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 8,
+                            padding: '7px 12px',
+                            background: '#f5f2fb',
+                            fontSize: 13,
+                          }}
+                        >
+                          <div dir="ltr" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <strong>{rt}</strong> → {url}
+                          </div>
+                          <button
+                            type="button"
+                            className="wts-pill"
+                            style={{ color: '#b42318', padding: '3px 9px', fontSize: 12 }}
+                            onClick={() =>
+                              setDraft((p) => {
+                                const next = { ...(p.hero.pageVideos || {}) };
+                                delete next[rt];
+                                return { ...p, hero: { ...p.hero, pageVideos: next } };
+                              })
+                            }
+                          >
+                            <Trash2 size={12} /> הסר
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
               </div>
 

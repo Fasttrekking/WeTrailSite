@@ -5,6 +5,7 @@ import rawIndex from '../data/siteIndex.json';
 import type { SiteIndexItem } from '../types/site';
 import { useSiteConfig } from '../context/SiteConfigContext';
 import { AnimatedHeading } from '../components/AnimatedHeading';
+import { PageHeroBanner } from '../components/HeroVideoLayer';
 
 const siteIndex = rawIndex as SiteIndexItem[];
 
@@ -35,17 +36,15 @@ export const ArticlesPage: React.FC = () => {
 
   return (
     <div>
-      <section className="wts-page-hero">
-        <div className="wts-container">
-          <span className="wts-chip" style={{ background: 'rgba(226,112,86,0.22)', color: '#ffd9cf' }}>
-            ידע, ניסיון ואירועי עונה
-          </span>
-          <AnimatedHeading as="h1">מאמרים, טיפים ומחנות אימונים ({posts.length})</AnimatedHeading>
-          <p style={{ color: '#d6d2ec', maxWidth: 680, margin: 0 }}>
-            כל הפוסטים, המדריכים המקצועיים לריצת שטח והרים, ודפי המחנות והמסעות של WeTrail.
-          </p>
-        </div>
-      </section>
+      <PageHeroBanner>
+        <span className="wts-chip" style={{ background: 'rgba(226,112,86,0.22)', color: '#ffd9cf' }}>
+          ידע, ניסיון ואירועי עונה
+        </span>
+        <AnimatedHeading as="h1">מאמרים, טיפים ומחנות אימונים ({posts.length})</AnimatedHeading>
+        <p style={{ color: '#d6d2ec', maxWidth: 680, margin: 0 }}>
+          כל הפוסטים, המדריכים המקצועיים לריצת שטח והרים, ודפי המחנות והמסעות של WeTrail.
+        </p>
+      </PageHeroBanner>
 
       <section className="wts-section">
         <div className="wts-container">

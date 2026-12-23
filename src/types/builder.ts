@@ -111,6 +111,8 @@ export interface BuilderSection {
   name: string;
   backgroundColor: string;
   backgroundImage?: string;
+  backgroundVideoUrl?: string;
+  backgroundVideoOverlay?: number;
   textColor: string;
   paddingTopPx: number;
   paddingBottomPx: number;

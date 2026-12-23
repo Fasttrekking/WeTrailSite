@@ -14,6 +14,8 @@ const LOCAL_CONFIG_KEY = 'wetrail_site_design_config_v1';
 export const DEFAULT_SITE_CONFIG: SiteDesignConfig = {
   hero: {
     videoUrl: 'https://youtu.be/O8xk9J5cTss',
+    defaultInnerVideoUrl: '',
+    pageVideos: {},
     heightPx: 640,
     overlayOpacity: 0.42,
     title: 'שטח זה אנחנו !',
@@ -165,7 +167,14 @@ function mergeConfig(saved?: Partial<SiteDesignConfig> | null): SiteDesignConfig
   return {
     ...DEFAULT_SITE_CONFIG,
     ...saved,
-    hero: { ...DEFAULT_SITE_CONFIG.hero, ...(saved.hero || {}) },
+    hero: {
+      ...DEFAULT_SITE_CONFIG.hero,
+      ...(saved.hero || {}),
+      pageVideos: {
+        ...(DEFAULT_SITE_CONFIG.hero.pageVideos || {}),
+        ...(saved.hero?.pageVideos || {}),
+      },
+    },
     headingMotion: {
       ...DEFAULT_SITE_CONFIG.headingMotion,
       ...(saved.headingMotion || {}),

@@ -8,6 +8,7 @@ import { EventRegistrationForm } from '../components/EventRegistrationForm';
 import { useSiteConfig } from '../context/SiteConfigContext';
 import { AnimatedHeading } from '../components/AnimatedHeading';
 import { BuilderRenderer } from '../components/BuilderRenderer';
+import { PageHeroBanner } from '../components/HeroVideoLayer';
 
 const siteIndex = rawIndex as SiteIndexItem[];
 
@@ -74,7 +75,7 @@ export const DynamicContentPage: React.FC = () => {
           (customBuilderPage.accessLevel === 'members_only' && isActiveMember)));
     if (!allowed) {
       return (
-        <div className="wts-container" style={{ padding: '72px 20px', maxWidth: 640, textAlign: 'center' }}>
+        <div className="wts-container" style={{ padding: '112px 20px 72px', maxWidth: 640, textAlign: 'center' }}>
           <div style={{ background: '#100836', color: '#fff', padding: 32 }}>
             <Lock size={40} color="#e27056" style={{ marginBottom: 12 }} />
             <AnimatedHeading as="h1" style={{ margin: '0 0 10px', fontSize: 28 }}>
@@ -87,7 +88,7 @@ export const DynamicContentPage: React.FC = () => {
         </div>
       );
     }
-    return <BuilderRenderer sections={customBuilderPage.sections} />;
+    return <BuilderRenderer sections={customBuilderPage.sections} isStandalonePage />;
   }
 
   if (loading) {
@@ -100,7 +101,7 @@ export const DynamicContentPage: React.FC = () => {
 
   if (!matched || !detail) {
     return (
-      <div className="wts-container" style={{ padding: '72px 20px', textAlign: 'center' }}>
+      <div className="wts-container" style={{ padding: '112px 20px 72px', textAlign: 'center' }}>
         <AnimatedHeading as="h1" style={{ color: '#100836', fontSize: 34 }}>
           העמוד לא נמצא
         </AnimatedHeading>
@@ -178,53 +179,51 @@ export const DynamicContentPage: React.FC = () => {
 
   return (
     <div>
-      <section className="wts-page-hero">
-        <div className="wts-container">
-          <Link
-            to={isEvent ? '/calendar/' : detail.postType === 'post' ? '/articles/' : '/'}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              color: '#ffd9cf',
-              fontSize: 14,
-              fontWeight: 700,
-              marginBottom: 12,
-            }}
-          >
-            <ArrowRight size={15} />
-            {isEvent ? 'חזרה ללוח האירועים' : detail.postType === 'post' ? 'חזרה לכל הפוסטים' : 'חזרה לדף הבית'}
-          </Link>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-            <span className="wts-chip" style={{ background: 'rgba(226,112,86,0.24)', color: '#ffd9cf' }}>
-              {isEvent
-                ? isWeeklyRoute
-                  ? 'מסלול אחד בשבוע'
-                  : 'שישיטרייל / אירוע WeTrail'
-                : detail.postType === 'post'
-                  ? 'פוסט / מחנה WeTrail'
-                  : 'WeTrail'}
+      <PageHeroBanner>
+        <Link
+          to={isEvent ? '/calendar/' : detail.postType === 'post' ? '/articles/' : '/'}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            color: '#ffd9cf',
+            fontSize: 14,
+            fontWeight: 700,
+            marginBottom: 12,
+          }}
+        >
+          <ArrowRight size={15} />
+          {isEvent ? 'חזרה ללוח האירועים' : detail.postType === 'post' ? 'חזרה לכל הפוסטים' : 'חזרה לדף הבית'}
+        </Link>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+          <span className="wts-chip" style={{ background: 'rgba(226,112,86,0.24)', color: '#ffd9cf' }}>
+            {isEvent
+              ? isWeeklyRoute
+                ? 'מסלול אחד בשבוע'
+                : 'שישיטרייל / אירוע WeTrail'
+              : detail.postType === 'post'
+                ? 'פוסט / מחנה WeTrail'
+                : 'WeTrail'}
+          </span>
+          {detail.mec?.startDate ? (
+            <span className="wts-chip" style={{ background: 'rgba(255,255,255,0.14)', color: '#fff' }}>
+              תאריך: {detail.mec.startDate}
             </span>
-            {detail.mec?.startDate ? (
-              <span className="wts-chip" style={{ background: 'rgba(255,255,255,0.14)', color: '#fff' }}>
-                תאריך: {detail.mec.startDate}
+          ) : null}
+          {getItemAllCategories(matched)
+            .slice(0, 3)
+            .map((cat) => (
+              <span
+                key={cat}
+                className="wts-chip"
+                style={{ background: 'rgba(255,255,255,0.14)', color: '#fff' }}
+              >
+                {cat}
               </span>
-            ) : null}
-            {getItemAllCategories(matched)
-              .slice(0, 3)
-              .map((cat) => (
-                <span
-                  key={cat}
-                  className="wts-chip"
-                  style={{ background: 'rgba(255,255,255,0.14)', color: '#fff' }}
-                >
-                  {cat}
-                </span>
-              ))}
-          </div>
-          <AnimatedHeading as="h1">{detail.title}</AnimatedHeading>
+            ))}
         </div>
-      </section>
+        <AnimatedHeading as="h1">{detail.title}</AnimatedHeading>
+      </PageHeroBanner>
 
       <section className="wts-section" style={{ paddingTop: 34 }}>
         <div className="wts-container" style={{ maxWidth: 900 }}>

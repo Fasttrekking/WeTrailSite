@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronDown, Copy, Menu, Pencil, Plus, Search, Sliders, Smartphone, X } from 'lucide-react';
 import { useSiteConfig } from '../context/SiteConfigContext';
@@ -9,9 +9,17 @@ export const APP_URL = 'https://we-trail-app.vercel.app';
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { config, isAdmin } = useSiteConfig();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const { pathname } = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 36);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const canShowEditBar = !hasSupabaseConfig || isAdmin;
   const isStudio = pathname.startsWith('/studio');
@@ -63,7 +71,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <header className="wts-header">
+      <header className={`wts-header ${scrolled || menuOpen || isStudio ? 'scrolled' : ''}`}>
         <div className="wts-header-inner">
           <Link to="/" style={{ direction: 'ltr', display: 'inline-flex', alignItems: 'center' }}>
             <img

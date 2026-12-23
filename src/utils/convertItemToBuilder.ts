@@ -4,7 +4,8 @@ import { uid } from '../data/builderTemplates';
 
 export function convertSiteDetailToBuilderPage(
   detail: SiteDetailItem,
-  mode: 'duplicate' | 'edit_existing'
+  mode: 'duplicate' | 'edit_existing',
+  heroVideoUrl?: string
 ): BuilderPage {
   const isDup = mode === 'duplicate';
   const cleanTitle = isDup ? `${detail.title} (עותק לעריכה)` : detail.title;
@@ -46,8 +47,10 @@ export function convertSiteDetailToBuilderPage(
       id: uid('sec'),
       name: 'אזור כותרת ראשית',
       backgroundColor: '#100836',
+      backgroundVideoUrl: heroVideoUrl || '',
+      backgroundVideoOverlay: 0.45,
       textColor: '#FFFFFF',
-      paddingTopPx: 48,
+      paddingTopPx: 108,
       paddingBottomPx: 44,
       maxWidth: 'boxed',
       columns: 1,

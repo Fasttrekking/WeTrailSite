@@ -1318,6 +1318,81 @@ export const PageBuilderPanel: React.FC<Props> = ({
                 </div>
               </div>
 
+              {/* Section Background Video (Available on EVERY section of EVERY page!) */}
+              <div
+                style={{
+                  marginTop: 10,
+                  padding: '10px 12px',
+                  background: '#f5f2fb',
+                  border: '1px solid var(--wts-border)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+                  <label className="wts-label" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <Video size={14} color="#e27056" /> וידאו YouTube ברקע האזור (מכסה 100% — כמו בדף הבית)
+                  </label>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="wts-pill"
+                      style={{ fontSize: 12, padding: '4px 10px' }}
+                      onClick={() =>
+                        updateSection(sec.id, {
+                          backgroundVideoUrl: draft.hero.videoUrl,
+                          backgroundVideoOverlay: sec.backgroundVideoOverlay ?? 0.45,
+                          textColor: '#FFFFFF',
+                        })
+                      }
+                    >
+                      השתמש בוידאו של דף הבית
+                    </button>
+                    {sec.backgroundVideoUrl ? (
+                      <button
+                        type="button"
+                        className="wts-pill"
+                        style={{ fontSize: 12, padding: '4px 10px', color: '#b42318' }}
+                        onClick={() => updateSection(sec.id, { backgroundVideoUrl: '' })}
+                      >
+                        הסר וידאו
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="wts-grid-2" style={{ alignItems: 'center' }}>
+                  <input
+                    className="wts-input"
+                    dir="ltr"
+                    placeholder="קישור YouTube לרקע האזור (למשל https://youtu.be/...)"
+                    value={sec.backgroundVideoUrl || ''}
+                    onChange={(e) =>
+                      updateSection(sec.id, { backgroundVideoUrl: e.target.value })
+                    }
+                  />
+                  {sec.backgroundVideoUrl ? (
+                    <div>
+                      <label className="wts-label" style={{ marginTop: 0 }}>
+                        כהות שכבת רקע על הוידאו: {Math.round((sec.backgroundVideoOverlay ?? 0.45) * 100)}%
+                      </label>
+                      <input
+                        type="range"
+                        min={0.1}
+                        max={0.85}
+                        step={0.05}
+                        value={sec.backgroundVideoOverlay ?? 0.45}
+                        onChange={(e) =>
+                          updateSection(sec.id, { backgroundVideoOverlay: Number(e.target.value) })
+                        }
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                  ) : (
+                    <div className="wts-card-meta" style={{ fontSize: 12.5 }}>
+                      אפשר להדביק כאן כל קישור YouTube — הוא יתנגן ברקע האזור על 100% מהשטח.
+                    </div>
+                  )}
+                </div>
+              </div>
+
               {/* Elements Inside Section */}
               <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {sec.elements.map((el, eIdx) => {

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import type { BuilderElement, BuilderSection } from '../types/builder';
 import { AnimatedHeading } from './AnimatedHeading';
 import { EventRegistrationForm } from './EventRegistrationForm';
+import { HeroVideoLayer, extractYoutubeId } from './HeroVideoLayer';
 
 function getVideoEmbedUrl(raw: string): string | null {
   if (!raw) return null;
@@ -219,44 +220,70 @@ const ElementRenderer: React.FC<{ el: BuilderElement }> = ({ el }) => {
   }
 };
 
-export const BuilderRenderer: React.FC<{ sections: BuilderSection[] }> = ({ sections }) => {
+export const BuilderRenderer: React.FC<{
+  sections: BuilderSection[];
+  isStandalonePage?: boolean;
+}> = ({ sections, isStandalonePage = false }) => {
   if (!sections || sections.length === 0) return null;
 
   return (
     <>
-      {sections.map((sec) => (
-        <section
-          key={sec.id}
-          style={{
-            backgroundColor: sec.backgroundColor,
-            backgroundImage: sec.backgroundImage ? `url(${sec.backgroundImage})` : undefined,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            color: sec.textColor,
-            paddingTop: `${sec.paddingTopPx}px`,
-            paddingBottom: `${sec.paddingBottomPx}px`,
-            borderRadius: `${sec.borderRadiusPx}px`,
-          }}
-        >
-          <div className={sec.maxWidth === 'boxed' ? 'wts-container' : undefined} style={sec.maxWidth === 'full' ? { padding: '0 20px' } : undefined}>
+      {sections.map((sec, idx) => {
+        const hasBgVideo = Boolean(extractYoutubeId(sec.backgroundVideoUrl));
+        const topPad =
+          isStandalonePage && idx === 0
+            ? Math.max(sec.paddingTopPx, 108)
+            : sec.paddingTopPx;
+        return (
+          <section
+            key={sec.id}
+            style={{
+              position: 'relative',
+              overflow: hasBgVideo ? 'hidden' : undefined,
+              backgroundColor: sec.backgroundColor,
+              backgroundImage:
+                !hasBgVideo && sec.backgroundImage ? `url(${sec.backgroundImage})` : undefined,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+              color: sec.textColor,
+              paddingTop: `${topPad}px`,
+              paddingBottom: `${sec.paddingBottomPx}px`,
+              borderRadius: `${sec.borderRadiusPx}px`,
+            }}
+          >
+            {hasBgVideo ? (
+              <HeroVideoLayer
+                videoUrl={sec.backgroundVideoUrl}
+                overlayOpacity={sec.backgroundVideoOverlay ?? 0.48}
+              />
+            ) : null}
             <div
-              className={sec.columns > 1 ? `wts-grid-cols-${sec.columns}` : undefined}
+              className={sec.maxWidth === 'boxed' ? 'wts-container' : undefined}
               style={{
-                display: sec.columns > 1 ? undefined : 'flex',
-                flexDirection: sec.columns > 1 ? undefined : 'column',
-                gap: `${sec.gapPx}px`,
-                alignItems: sec.columns > 1 ? 'start' : undefined,
+                position: 'relative',
+                zIndex: 2,
+                ...(sec.maxWidth === 'full' ? { padding: '0 20px' } : {}),
               }}
             >
-              {sec.elements.map((el) => (
-                <div key={el.id} style={{ width: '100%' }}>
-                  <ElementRenderer el={el} />
-                </div>
-              ))}
+              <div
+                className={sec.columns > 1 ? `wts-grid-cols-${sec.columns}` : undefined}
+                style={{
+                  display: sec.columns > 1 ? undefined : 'flex',
+                  flexDirection: sec.columns > 1 ? undefined : 'column',
+                  gap: `${sec.gapPx}px`,
+                  alignItems: sec.columns > 1 ? 'start' : undefined,
+                }}
+              >
+                {sec.elements.map((el) => (
+                  <div key={el.id} style={{ width: '100%' }}>
+                    <ElementRenderer el={el} />
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        </section>
-      ))}
+          </section>
+        );
+      })}
     </>
   );
 };

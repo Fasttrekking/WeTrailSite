@@ -98,6 +98,8 @@ export interface SectionBoxStyle {
 export interface SiteDesignConfig {
   hero: {
     videoUrl: string;
+    defaultInnerVideoUrl?: string;
+    pageVideos?: Record<string, string>;
     heightPx: number;
     overlayOpacity: number;
     title: string;

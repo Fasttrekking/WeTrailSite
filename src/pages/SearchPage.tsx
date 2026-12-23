@@ -5,6 +5,7 @@ import rawIndex from '../data/siteIndex.json';
 import type { SiteIndexItem } from '../types/site';
 import { useSiteConfig } from '../context/SiteConfigContext';
 import { AnimatedHeading } from '../components/AnimatedHeading';
+import { PageHeroBanner } from '../components/HeroVideoLayer';
 
 const siteIndex = rawIndex as SiteIndexItem[];
 
@@ -50,15 +51,13 @@ export const SearchPage: React.FC = () => {
 
   return (
     <div>
-      <section className="wts-page-hero">
-        <div className="wts-container">
-          <AnimatedHeading as="h1">חיפוש מידע באתר WeTrail</AnimatedHeading>
-          <p style={{ color: '#d6d2ec', margin: 0 }}>
-            חיפוש מהיר במאמרים, מחנות, מסלולי שטח ועמודי המועדון (מותאם לסוגי העמודים שאישרתם
-            בהגדרות האתר).
-          </p>
-        </div>
-      </section>
+      <PageHeroBanner>
+        <AnimatedHeading as="h1">חיפוש מידע באתר WeTrail</AnimatedHeading>
+        <p style={{ color: '#d6d2ec', margin: 0 }}>
+          חיפוש מהיר במאמרים, מחנות, מסלולי שטח ועמודי המועדון (מותאם לסוגי העמודים שאישרתם
+          בהגדרות האתר).
+        </p>
+      </PageHeroBanner>
 
       <section className="wts-section">
         <div className="wts-container">

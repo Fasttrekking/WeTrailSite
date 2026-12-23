@@ -7,6 +7,7 @@ import type { BuilderElement, BuilderPage } from '../types/builder';
 import { useSiteConfig } from '../context/SiteConfigContext';
 import { AnimatedHeading } from '../components/AnimatedHeading';
 import { BuilderRenderer } from '../components/BuilderRenderer';
+import { PageHeroBanner } from '../components/HeroVideoLayer';
 import { uid } from '../data/builderTemplates';
 
 const siteIndex = rawIndex as SiteIndexItem[];
@@ -156,31 +157,29 @@ export const CoachesPage: React.FC = () => {
   }, [customBuilderPage?.title]);
 
   if (customBuilderPage) {
-    return <BuilderRenderer sections={customBuilderPage.sections} />;
+    return <BuilderRenderer sections={customBuilderPage.sections} isStandalonePage />;
   }
 
   const coaches = getCoachItems().filter((c) => canViewItem(c));
 
   return (
     <div>
-      <section className="wts-page-hero">
-        <div className="wts-container">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-            <Link to="/about/" style={{ color: '#ffd9cf', fontSize: 14, fontWeight: 700 }}>
-              אודות
-            </Link>
-            <span style={{ color: '#9e97be' }}>/</span>
-            <span className="wts-chip" style={{ background: 'rgba(226,112,86,0.28)', color: '#ffd9cf' }}>
-              <Users size={13} /> צוות המאמנים
-            </span>
-          </div>
-          <AnimatedHeading as="h1">צוות המאמנים של WeTrail</AnimatedHeading>
-          <p style={{ margin: 0, maxWidth: 680, color: '#d6d2ec', fontSize: 17 }}>
-            הכירו את המאמנות והמאמנים שמובילים את האימונים, השישיטרייל, ההליכה הספורטיבית ומחנות
-            הריצה שלנו בארץ ובחו״ל.
-          </p>
+      <PageHeroBanner>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+          <Link to="/about/" style={{ color: '#ffd9cf', fontSize: 14, fontWeight: 700 }}>
+            אודות
+          </Link>
+          <span style={{ color: '#9e97be' }}>/</span>
+          <span className="wts-chip" style={{ background: 'rgba(226,112,86,0.28)', color: '#ffd9cf' }}>
+            <Users size={13} /> צוות המאמנים
+          </span>
         </div>
-      </section>
+        <AnimatedHeading as="h1">צוות המאמנים של WeTrail</AnimatedHeading>
+        <p style={{ margin: 0, maxWidth: 680, color: '#d6d2ec', fontSize: 17 }}>
+          הכירו את המאמנות והמאמנים שמובילים את האימונים, השישיטרייל, ההליכה הספורטיבית ומחנות
+          הריצה שלנו בארץ ובחו״ל.
+        </p>
+      </PageHeroBanner>
 
       <section className="wts-section wts-section--warm">
         <div className="wts-container">
