@@ -512,6 +512,8 @@ export const BuilderRenderer: React.FC<{
                           : elIdx % sec.columns;
                       return assigned === colIdx;
                     });
+                    const colStyle = sec.columnStyles?.[colIdx];
+                    const hasColBg = Boolean(colStyle?.bgColor && (colStyle?.bgOpacity ?? 1) > 0);
                     return (
                       <div
                         key={`col-${colIdx}`}
@@ -520,6 +522,11 @@ export const BuilderRenderer: React.FC<{
                           flexDirection: 'column',
                           gap: `${sec.gapPx}px`,
                           width: '100%',
+                          background: hasColBg
+                            ? hexToRgba(colStyle!.bgColor!, colStyle?.bgOpacity)
+                            : undefined,
+                          padding: hasColBg ? `${colStyle?.paddingPx ?? 18}px` : undefined,
+                          borderRadius: hasColBg ? '4px' : undefined,
                         }}
                       >
                         {colEls.map((el) => (

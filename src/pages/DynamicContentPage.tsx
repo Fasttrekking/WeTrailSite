@@ -125,7 +125,7 @@ export const DynamicContentPage: React.FC = () => {
         : customBuilderPage.title;
 
     return (
-      <div>
+      <div style={{ background: customBuilderPage.pageBgColor || undefined, minHeight: '60vh' }}>
         <PageHeroBanner
           videoUrlOverride={
             customBuilderPage.heroVideoUrl ||

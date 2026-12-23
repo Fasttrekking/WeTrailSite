@@ -1749,6 +1749,30 @@ export const PageBuilderPanel: React.FC<Props> = ({
               <option value="members_only">🔐 למנויים פעילים בלבד</option>
               <option value="admin_only">⛔ לאדמין בלבד</option>
             </select>
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                fontSize: 12.5,
+                fontWeight: 700,
+                color: '#100836',
+                padding: '4px 10px',
+                border: '1px solid var(--wts-border)',
+                background: '#fff',
+              }}
+              title="צבע רקע כללי של העמוד"
+            >
+              <span>🎨 צבע רקע העמוד:</span>
+              <input
+                type="color"
+                value={activePage.pageBgColor || '#FFFFFF'}
+                onChange={(e) =>
+                  updateActivePage((p) => ({ ...p, pageBgColor: e.target.value }))
+                }
+                style={{ width: 28, height: 24, border: 0, cursor: 'pointer', padding: 0 }}
+              />
+            </label>
             <Link to={`/${activePage.slug}/`} className="wts-pill" style={{ fontWeight: 700 }}>
               פתיחת העמוד החי: /{activePage.slug}/ ↗
             </Link>
@@ -2194,6 +2218,54 @@ export const PageBuilderPanel: React.FC<Props> = ({
                 </div>
               </div>
 
+              {/* Section Background Image (Optional) */}
+              <div
+                style={{
+                  marginTop: 8,
+                  display: 'flex',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                }}
+              >
+                <span style={{ fontSize: 12.5, fontWeight: 700, color: '#100836' }}>
+                  🖼️ תמונת רקע לאזור (אופציונלי):
+                </span>
+                <input
+                  className="wts-input"
+                  dir="ltr"
+                  style={{ flex: '1 1 220px', padding: '5px 10px' }}
+                  placeholder="קישור לתמונת רקע או העלאה מהמכשיר"
+                  value={sec.backgroundImage || ''}
+                  onChange={(e) => updateSection(sec.id, { backgroundImage: e.target.value })}
+                />
+                <label className="wts-pill" style={{ fontSize: 12, padding: '5px 10px', cursor: 'pointer' }}>
+                  העלאת תמונת רקע
+                  <input
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const dataUrl = await compressUploadedImage(f);
+                      updateSection(sec.id, { backgroundImage: dataUrl });
+                      showToast('תמונת הרקע לאזור נטענה!');
+                    }}
+                  />
+                </label>
+                {sec.backgroundImage ? (
+                  <button
+                    type="button"
+                    className="wts-pill"
+                    style={{ fontSize: 12, padding: '4px 9px', color: '#b42318' }}
+                    onClick={() => updateSection(sec.id, { backgroundImage: '' })}
+                  >
+                    הסר תמונה
+                  </button>
+                ) : null}
+              </div>
+
               {/* Section Background Video (Available on EVERY section of EVERY page!) */}
               <div
                 style={{
@@ -2315,14 +2387,80 @@ export const PageBuilderPanel: React.FC<Props> = ({
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
+                            gap: 6,
+                            flexWrap: 'wrap',
                             paddingBottom: 6,
                             borderBottom: '1px solid var(--wts-border)',
                           }}
                         >
                           <strong style={{ fontSize: 13.5, color: '#100836' }}>{colLabel}</strong>
-                          <span className="wts-chip" style={{ fontSize: 11.5 }}>
-                            {colEntries.length} אלמנטים
-                          </span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <label
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, fontWeight: 700, color: '#4b476a' }}
+                              title="צבע רקע לעמודה זו"
+                            >
+                              <span>רקע:</span>
+                              <input
+                                type="color"
+                                value={sec.columnStyles?.[colIdx]?.bgColor || '#FFFFFF'}
+                                onChange={(e) => {
+                                  const nextStyles = Array.from({ length: sec.columns }, (_, i) => ({
+                                    ...(sec.columnStyles?.[i] || {}),
+                                  }));
+                                  nextStyles[colIdx] = {
+                                    ...nextStyles[colIdx],
+                                    bgColor: e.target.value,
+                                    bgOpacity: nextStyles[colIdx].bgOpacity ?? 1,
+                                  };
+                                  updateSection(sec.id, { columnStyles: nextStyles });
+                                }}
+                                style={{ width: 24, height: 22, border: 0, cursor: 'pointer', padding: 0 }}
+                              />
+                            </label>
+                            {sec.columnStyles?.[colIdx]?.bgColor ? (
+                              <>
+                                <input
+                                  type="range"
+                                  min={0}
+                                  max={1}
+                                  step={0.05}
+                                  value={sec.columnStyles?.[colIdx]?.bgOpacity ?? 1}
+                                  onChange={(e) => {
+                                    const nextStyles = Array.from({ length: sec.columns }, (_, i) => ({
+                                      ...(sec.columnStyles?.[i] || {}),
+                                    }));
+                                    nextStyles[colIdx] = {
+                                      ...nextStyles[colIdx],
+                                      bgOpacity: Number(e.target.value),
+                                    };
+                                    updateSection(sec.id, { columnStyles: nextStyles });
+                                  }}
+                                  style={{ width: 56 }}
+                                  title={`בהירות רקע עמודה: ${Math.round(
+                                    (sec.columnStyles?.[colIdx]?.bgOpacity ?? 1) * 100
+                                  )}%`}
+                                />
+                                <button
+                                  type="button"
+                                  className="wts-pill"
+                                  style={{ fontSize: 10.5, padding: '1px 6px', color: '#b42318' }}
+                                  onClick={() => {
+                                    const nextStyles = Array.from({ length: sec.columns }, (_, i) => ({
+                                      ...(sec.columnStyles?.[i] || {}),
+                                    }));
+                                    nextStyles[colIdx] = {};
+                                    updateSection(sec.id, { columnStyles: nextStyles });
+                                  }}
+                                  title="נקה צבע רקע עמודה"
+                                >
+                                  ✕
+                                </button>
+                              </>
+                            ) : null}
+                            <span className="wts-chip" style={{ fontSize: 11.5 }}>
+                              {colEntries.length} אלמנטים
+                            </span>
+                          </div>
                         </div>
 
                         {colEntries.length === 0 ? (

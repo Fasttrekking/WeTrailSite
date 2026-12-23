@@ -196,7 +196,7 @@ export const CoachesPage: React.FC = () => {
       : customBuilderPage.sections;
 
     return (
-      <div>
+      <div style={{ background: customBuilderPage.pageBgColor || undefined, minHeight: '60vh' }}>
         <PageHeroBanner
           videoUrlOverride={
             customBuilderPage.heroVideoUrl ||

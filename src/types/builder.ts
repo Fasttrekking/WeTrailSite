@@ -174,6 +174,12 @@ export type BuilderElement = (
   columnIndex?: 0 | 1 | 2;
 };
 
+export interface BuilderColumnStyle {
+  bgColor?: string;
+  bgOpacity?: number;
+  paddingPx?: number;
+}
+
 export interface BuilderSection {
   id: string;
   name: string;
@@ -187,6 +193,7 @@ export interface BuilderSection {
   paddingBottomPx: number;
   maxWidth: 'boxed' | 'full';
   columns: 1 | 2 | 3;
+  columnStyles?: BuilderColumnStyle[];
   gapPx: number;
   borderRadiusPx: number;
   elements: BuilderElement[];
@@ -197,6 +204,7 @@ export interface BuilderPage {
   title: string;
   slug: string; // e.g. "desert-camp-2027" -> /desert-camp-2027/  |  "__home__" appends to homepage
   heroVideoUrl?: string; // Optional full-bleed Hero video behind page title & transparent top menu
+  pageBgColor?: string; // Optional full-page background color
   status: 'publish' | 'draft';
   accessLevel: ItemAccessLevel;
   categories: string[];
