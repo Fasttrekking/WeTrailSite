@@ -676,12 +676,62 @@ export const PageBuilderPanel: React.FC<Props> = ({
                 />
               </label>
             </div>
+            {/* Aspect Ratio + Fit + Focus (Prevents Distortion & Head Cropping!) */}
+            <div className="wts-grid-3">
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>פרופורציית התיבה</label>
+                <select
+                  className="wts-input"
+                  value={el.aspectRatio || 'auto'}
+                  onChange={(e) =>
+                    onChange({
+                      ...el,
+                      aspectRatio: e.target.value as 'auto' | '16/9' | '4/3' | '1/1' | '3/4',
+                    })
+                  }
+                >
+                  <option value="auto">טבעי (לפי התמונה המקורית — בלי עיוות)</option>
+                  <option value="16/9">רחב (16:9)</option>
+                  <option value="4/3">קלאסי (4:3)</option>
+                  <option value="1/1">ריבוע (1:1)</option>
+                  <option value="3/4">אנכי / פורטרט (3:4)</option>
+                </select>
+              </div>
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>התאמת התמונה לתיבה</label>
+                <select
+                  className="wts-input"
+                  value={el.objectFit || ((el.aspectRatio || 'auto') === 'auto' ? 'contain' : 'cover')}
+                  onChange={(e) =>
+                    onChange({ ...el, objectFit: e.target.value as 'contain' | 'cover' })
+                  }
+                >
+                  <option value="contain">הצג את כל התמונה בשלמותה (בלי חיתוך)</option>
+                  <option value="cover">מלא את כל התיבה (חיתוך נקי)</option>
+                </select>
+              </div>
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>מוקד התמונה (בחיתוך)</label>
+                <select
+                  className="wts-input"
+                  value={el.objectPosition || 'center'}
+                  onChange={(e) =>
+                    onChange({ ...el, objectPosition: e.target.value as 'center' | 'top' | 'bottom' })
+                  }
+                >
+                  <option value="center">מרכז</option>
+                  <option value="top">למעלה (מעולה לפורטרטים — לא חותך ראשים)</option>
+                  <option value="bottom">למטה</option>
+                </select>
+              </div>
+            </div>
+
             <div className="wts-grid-4">
               <div>
-                <label className="wts-label">רוחב: {el.widthPct}%</label>
+                <label className="wts-label" style={{ marginTop: 0 }}>רוחב תיבה: {el.widthPct}%</label>
                 <input
                   type="range"
-                  min={25}
+                  min={20}
                   max={100}
                   value={el.widthPct}
                   onChange={(e) => onChange({ ...el, widthPct: Number(e.target.value) })}
@@ -689,11 +739,11 @@ export const PageBuilderPanel: React.FC<Props> = ({
                 />
               </div>
               <div>
-                <label className="wts-label">גובה מקסימלי: {el.maxHeightPx}px</label>
+                <label className="wts-label" style={{ marginTop: 0 }}>גובה מקסימלי: {el.maxHeightPx}px</label>
                 <input
                   type="range"
-                  min={140}
-                  max={720}
+                  min={120}
+                  max={760}
                   step={20}
                   value={el.maxHeightPx}
                   onChange={(e) => onChange({ ...el, maxHeightPx: Number(e.target.value) })}
@@ -701,7 +751,7 @@ export const PageBuilderPanel: React.FC<Props> = ({
                 />
               </div>
               <div>
-                <label className="wts-label">עיגול פינות: {el.borderRadiusPx}px</label>
+                <label className="wts-label" style={{ marginTop: 0 }}>עיגול פינות: {el.borderRadiusPx}px</label>
                 <input
                   type="range"
                   min={0}
@@ -712,7 +762,7 @@ export const PageBuilderPanel: React.FC<Props> = ({
                 />
               </div>
               <div>
-                <label className="wts-label">יישור</label>
+                <label className="wts-label" style={{ marginTop: 0 }}>יישור</label>
                 <select
                   className="wts-input"
                   value={el.align}
@@ -724,13 +774,79 @@ export const PageBuilderPanel: React.FC<Props> = ({
                 </select>
               </div>
             </div>
-            <input
-              className="wts-input"
-              dir="ltr"
-              placeholder="קישור בלחיצה על התמונה (אופציונלי)"
-              value={el.linkUrl || ''}
-              onChange={(e) => onChange({ ...el, linkUrl: e.target.value })}
-            />
+
+            {/* Frame & Box Design Controls (Border, Frame Color, Padding, Shadow) */}
+            <div className="wts-grid-4" style={{ alignItems: 'center' }}>
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>
+                  עובי מסגרת: {el.borderWidthPx ?? 0}px
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={10}
+                  value={el.borderWidthPx ?? 0}
+                  onChange={(e) => onChange({ ...el, borderWidthPx: Number(e.target.value) })}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>צבע מסגרת</label>
+                <input
+                  type="color"
+                  value={el.borderColor || '#E27056'}
+                  onChange={(e) => onChange({ ...el, borderColor: e.target.value })}
+                  style={{ width: '100%', height: 36, border: 0, cursor: 'pointer' }}
+                />
+              </div>
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>
+                  ריווח פנימי למסגרת: {el.framePaddingPx ?? 0}px
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={28}
+                  step={2}
+                  value={el.framePaddingPx ?? 0}
+                  onChange={(e) => onChange({ ...el, framePaddingPx: Number(e.target.value) })}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>צבע רקע מסגרת</label>
+                <input
+                  type="color"
+                  value={el.frameBg || '#FFFFFF'}
+                  onChange={(e) => onChange({ ...el, frameBg: e.target.value })}
+                  style={{ width: '100%', height: 36, border: 0, cursor: 'pointer' }}
+                />
+              </div>
+            </div>
+
+            <div className="wts-grid-3" style={{ alignItems: 'center' }}>
+              <input
+                className="wts-input"
+                placeholder="כיתוב מתחת לתמונה (אופציונלי)"
+                value={el.caption || ''}
+                onChange={(e) => onChange({ ...el, caption: e.target.value })}
+              />
+              <input
+                className="wts-input"
+                dir="ltr"
+                placeholder="קישור בלחיצה על התמונה (אופציונלי)"
+                value={el.linkUrl || ''}
+                onChange={(e) => onChange({ ...el, linkUrl: e.target.value })}
+              />
+              <label style={{ fontSize: 13.5, fontWeight: 700 }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(el.shadow)}
+                  onChange={(e) => onChange({ ...el, shadow: e.target.checked })}
+                />{' '}
+                הוסף צל לתיבת התמונה
+              </label>
+            </div>
           </div>
         );
 

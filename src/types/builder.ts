@@ -50,6 +50,15 @@ export interface BuilderImageElement {
   maxHeightPx: number;
   borderRadiusPx: number;
   align: TextAlign;
+  objectFit?: 'contain' | 'cover';
+  objectPosition?: 'center' | 'top' | 'bottom';
+  aspectRatio?: 'auto' | '16/9' | '4/3' | '1/1' | '3/4';
+  frameBg?: string;
+  framePaddingPx?: number;
+  borderWidthPx?: number;
+  borderColor?: string;
+  shadow?: boolean;
+  caption?: string;
   linkUrl?: string;
 }
 

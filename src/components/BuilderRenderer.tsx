@@ -165,27 +165,116 @@ const ElementRenderer: React.FC<{ el: BuilderElement }> = ({ el }) => {
       }
       const justify =
         el.align === 'center' ? 'center' : el.align === 'left' ? 'flex-end' : 'flex-start';
-      const imgNode = (
-        <img
-          src={el.url}
-          alt={el.alt || 'WeTrail'}
+      const aspect = el.aspectRatio || 'auto';
+      const fit = el.objectFit || (aspect === 'auto' ? 'contain' : 'cover');
+      const pos =
+        el.objectPosition === 'top'
+          ? 'center top'
+          : el.objectPosition === 'bottom'
+            ? 'center bottom'
+            : 'center center';
+      const framePad = el.framePaddingPx ?? 0;
+      const borderW = el.borderWidthPx ?? 0;
+
+      const imgStyle: React.CSSProperties =
+        aspect === 'auto'
+          ? {
+              width: fit === 'cover' ? '100%' : 'auto',
+              maxWidth: '100%',
+              height: fit === 'cover' ? `${el.maxHeightPx}px` : 'auto',
+              maxHeight: `${el.maxHeightPx}px`,
+              objectFit: fit,
+              objectPosition: pos,
+              borderRadius: `${Math.max(0, el.borderRadiusPx - (framePad > 0 ? 2 : 0))}px`,
+              display: 'block',
+              margin: el.align === 'center' ? '0 auto' : undefined,
+            }
+          : {
+              width: '100%',
+              height: '100%',
+              objectFit: fit,
+              objectPosition: pos,
+              borderRadius: `${Math.max(0, el.borderRadiusPx - (framePad > 0 ? 2 : 0))}px`,
+              display: 'block',
+            };
+
+      const frameNode = (
+        <figure
           style={{
+            margin: 0,
             width: `${el.widthPct}%`,
-            maxHeight: `${el.maxHeightPx}px`,
-            objectFit: 'cover',
+            maxWidth: '100%',
+            background: el.frameBg && (framePad > 0 || el.caption) ? el.frameBg : undefined,
+            padding: framePad > 0 ? `${framePad}px` : undefined,
+            border:
+              borderW > 0
+                ? `${borderW}px solid ${el.borderColor || '#E27056'}`
+                : undefined,
             borderRadius: `${el.borderRadiusPx}px`,
-            display: 'block',
+            boxShadow: el.shadow ? '0 10px 28px rgba(16, 8, 54, 0.16)' : undefined,
+            overflow: 'hidden',
           }}
-        />
+        >
+          <div
+            style={
+              aspect !== 'auto'
+                ? {
+                    width: '100%',
+                    aspectRatio: aspect,
+                    maxHeight: `${el.maxHeightPx}px`,
+                    overflow: 'hidden',
+                    background: el.frameBg || '#f5f2fb',
+                  }
+                : {
+                    display: 'flex',
+                    justifyContent: justify,
+                  }
+            }
+          >
+            <img src={el.url} alt={el.alt || 'WeTrail'} style={imgStyle} />
+          </div>
+          {el.caption?.trim() ? (
+            <figcaption
+              style={{
+                fontSize: 13.5,
+                color: '#4b476a',
+                textAlign: el.align,
+                padding: framePad > 0 ? '8px 2px 0' : '8px 6px 2px',
+                fontWeight: 600,
+              }}
+            >
+              {el.caption}
+            </figcaption>
+          ) : null}
+        </figure>
       );
+
       return (
         <div style={{ display: 'flex', justifyContent: justify }}>
-          {el.linkUrl ? (
-            <a href={el.linkUrl} target="_blank" rel="noopener noreferrer" style={{ width: '100%', display: 'flex', justifyContent: justify }}>
-              {imgNode}
-            </a>
+          {el.linkUrl?.trim() ? (
+            el.linkUrl.trim().startsWith('/') ? (
+              <Link
+                to={el.linkUrl.trim()}
+                style={{ width: '100%', display: 'flex', justifyContent: justify }}
+              >
+                {frameNode}
+              </Link>
+            ) : (
+              <a
+                href={
+                  /^https?:\/\//i.test(el.linkUrl.trim())
+                    ? el.linkUrl.trim()
+                    : `https://${el.linkUrl.trim()}`
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ width: '100%', display: 'flex', justifyContent: justify }}
+              >
+                {frameNode}
+              </a>
+            )
           ) : (
-            imgNode
+            frameNode
           )}
         </div>
       );
