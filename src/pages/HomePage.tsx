@@ -20,6 +20,7 @@ import { useSiteConfig } from '../context/SiteConfigContext';
 import { AnimatedHeading } from '../components/AnimatedHeading';
 import { BuilderRenderer } from '../components/BuilderRenderer';
 import { HeroVideoLayer } from '../components/HeroVideoLayer';
+import { supabase } from '../services/supabase';
 
 const siteIndex = rawIndex as SiteIndexItem[];
 
@@ -37,12 +38,32 @@ export const HomePage: React.FC = () => {
   const [liveEvents, setLiveEvents] = useState<LiveAppEvent[]>([]);
 
   useEffect(() => {
-    fetch(`${APP_URL}/api/public-events`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (Array.isArray(d?.events)) setLiveEvents(d.events);
-      })
-      .catch(() => undefined);
+    let active = true;
+    const loadEvents = async () => {
+      let loaded: LiveAppEvent[] = [];
+      if (supabase) {
+        try {
+          const { data, error } = await supabase.rpc('get_public_website_events');
+          if (!error && Array.isArray(data)) loaded = data as LiveAppEvent[];
+        } catch {
+          // fallback
+        }
+      }
+      if (loaded.length === 0) {
+        try {
+          const r = await fetch(`${APP_URL}/api/public-events`);
+          const d = await r.json();
+          if (Array.isArray(d?.events)) loaded = d.events;
+        } catch {
+          // ignore
+        }
+      }
+      if (active) setLiveEvents(loaded);
+    };
+    void loadEvents();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const publishedPosts = siteIndex

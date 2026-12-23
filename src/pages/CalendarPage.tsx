@@ -19,6 +19,7 @@ import { APP_URL } from '../components/Layout';
 import { useSiteConfig } from '../context/SiteConfigContext';
 import { AnimatedHeading } from '../components/AnimatedHeading';
 import { PageHeroBanner } from '../components/HeroVideoLayer';
+import { supabase } from '../services/supabase';
 
 const siteIndex = rawIndex as SiteIndexItem[];
 
@@ -84,26 +85,53 @@ export const CalendarPage: React.FC = () => {
   const [query, setQuery] = useState('');
 
   useEffect(() => {
+    let active = true;
     setLoadingLive(true);
-    fetch(`${APP_URL}/api/public-events`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (Array.isArray(d?.events)) {
-          setLiveEvents(d.events);
-          // Auto-select the nearest upcoming event day if today has none
-          const todayKey = toDateKey(new Date());
-          const hasToday = d.events.some(
-            (ev: LiveAppEvent) => toDateKey(new Date(ev.starts_at)) === todayKey
-          );
-          if (!hasToday && d.events.length > 0) {
-            const firstDate = new Date(d.events[0].starts_at);
-            setSelectedDateKey(toDateKey(firstDate));
-            setMonthCursor(new Date(firstDate.getFullYear(), firstDate.getMonth(), 1));
+
+    const loadEvents = async () => {
+      let loaded: LiveAppEvent[] = [];
+      // 1. Direct Supabase public RPC (instant, zero CORS/cache lag!)
+      if (supabase) {
+        try {
+          const { data, error } = await supabase.rpc('get_public_website_events');
+          if (!error && Array.isArray(data)) {
+            loaded = data as LiveAppEvent[];
           }
+        } catch {
+          // fall through to API
         }
-      })
-      .catch(() => undefined)
-      .finally(() => setLoadingLive(false));
+      }
+      // 2. Fallback to WeTrailApp /api/public-events
+      if (loaded.length === 0) {
+        try {
+          const r = await fetch(`${APP_URL}/api/public-events`);
+          const d = await r.json();
+          if (Array.isArray(d?.events)) {
+            loaded = d.events;
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      if (!active) return;
+      setLiveEvents(loaded);
+      const todayKey = toDateKey(new Date());
+      const hasToday = loaded.some(
+        (ev: LiveAppEvent) => toDateKey(new Date(ev.starts_at)) === todayKey
+      );
+      if (!hasToday && loaded.length > 0) {
+        const firstDate = new Date(loaded[0].starts_at);
+        setSelectedDateKey(toDateKey(firstDate));
+        setMonthCursor(new Date(firstDate.getFullYear(), firstDate.getMonth(), 1));
+      }
+      setLoadingLive(false);
+    };
+
+    void loadEvents();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const filteredLiveEvents = useMemo(() => {
