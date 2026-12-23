@@ -7,6 +7,7 @@ import { APP_URL } from '../components/Layout';
 import { EventRegistrationForm } from '../components/EventRegistrationForm';
 import { useSiteConfig } from '../context/SiteConfigContext';
 import { AnimatedHeading } from '../components/AnimatedHeading';
+import { BuilderRenderer } from '../components/BuilderRenderer';
 
 const siteIndex = rawIndex as SiteIndexItem[];
 
@@ -26,6 +27,7 @@ export const DynamicContentPage: React.FC = () => {
   const {
     config,
     isAdmin,
+    isActiveMember,
     canViewItem,
     getItemAccessLevel,
     getItemAllCategories,
@@ -35,10 +37,18 @@ export const DynamicContentPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   const normCurrent = normalizePath(pathname);
+  const customBuilderPage = (config.builderPages || []).find(
+    (p) => p.slug !== '__home__' && normalizePath(`/${p.slug}/`) === normCurrent
+  );
   const matched = siteIndex.find((item) => normalizePath(item.routePath) === normCurrent);
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    if (customBuilderPage) {
+      document.title = `${customBuilderPage.title} · WeTrail`;
+      setLoading(false);
+      return;
+    }
     if (!matched) {
       setDetail(null);
       setLoading(false);
@@ -53,7 +63,32 @@ export const DynamicContentPage: React.FC = () => {
       })
       .catch(() => setDetail(null))
       .finally(() => setLoading(false));
-  }, [matched?.id]);
+  }, [matched?.id, customBuilderPage?.id]);
+
+  // Render custom page created in WeTrail Page Builder!
+  if (customBuilderPage) {
+    const allowed =
+      isAdmin ||
+      (customBuilderPage.status === 'publish' &&
+        (customBuilderPage.accessLevel === 'public' ||
+          (customBuilderPage.accessLevel === 'members_only' && isActiveMember)));
+    if (!allowed) {
+      return (
+        <div className="wts-container" style={{ padding: '72px 20px', maxWidth: 640, textAlign: 'center' }}>
+          <div style={{ background: '#100836', color: '#fff', padding: 32 }}>
+            <Lock size={40} color="#e27056" style={{ marginBottom: 12 }} />
+            <AnimatedHeading as="h1" style={{ margin: '0 0 10px', fontSize: 28 }}>
+              עמוד זה מוגן בהרשאת גישה
+            </AnimatedHeading>
+            <Link to="/" className="wts-btn">
+              חזרה לדף הבית
+            </Link>
+          </div>
+        </div>
+      );
+    }
+    return <BuilderRenderer sections={customBuilderPage.sections} />;
+  }
 
   if (loading) {
     return (

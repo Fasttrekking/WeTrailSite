@@ -1,0 +1,142 @@
+import type { HeadingAnimationType, ItemAccessLevel } from './site';
+
+export type BuilderElementType =
+  | 'heading'
+  | 'text'
+  | 'image'
+  | 'video'
+  | 'form'
+  | 'spacer'
+  | 'button'
+  | 'inner_section';
+
+export type TextAlign = 'right' | 'center' | 'left';
+
+export interface BuilderHeadingElement {
+  id: string;
+  type: 'heading';
+  text: string;
+  tag: 'h1' | 'h2' | 'h3';
+  align: TextAlign;
+  color: string;
+  fontSizePx: number;
+  animation: 'default' | HeadingAnimationType;
+}
+
+export interface BuilderTextElement {
+  id: string;
+  type: 'text';
+  content: string;
+  align: TextAlign;
+  color: string;
+  fontSizePx: number;
+}
+
+export interface BuilderImageElement {
+  id: string;
+  type: 'image';
+  url: string;
+  alt: string;
+  widthPct: number;
+  maxHeightPx: number;
+  borderRadiusPx: number;
+  align: TextAlign;
+  linkUrl?: string;
+}
+
+export interface BuilderVideoElement {
+  id: string;
+  type: 'video';
+  url: string;
+  aspectRatio: '16:9' | '4:3' | '9:16';
+  borderRadiusPx: number;
+}
+
+export interface BuilderFormElement {
+  id: string;
+  type: 'form';
+  eventName: string;
+  heading: string;
+  buttonText: string;
+  showNationalId: boolean;
+  showCity: boolean;
+  showShirtSize: boolean;
+  showNotes: boolean;
+}
+
+export interface BuilderSpacerElement {
+  id: string;
+  type: 'spacer';
+  heightPx: number;
+  showDivider: boolean;
+  dividerColor: string;
+}
+
+export interface BuilderButtonElement {
+  id: string;
+  type: 'button';
+  label: string;
+  url: string;
+  align: TextAlign;
+  bgColor: string;
+  textColor: string;
+  radiusPx: number;
+  openInNewTab: boolean;
+}
+
+export interface BuilderInnerSectionElement {
+  id: string;
+  type: 'inner_section';
+  columns: 1 | 2 | 3;
+  backgroundColor: string;
+  borderColor: string;
+  borderRadiusPx: number;
+  paddingPx: number;
+  gapPx: number;
+  children: Exclude<BuilderElement, BuilderInnerSectionElement>[];
+}
+
+export type BuilderElement =
+  | BuilderHeadingElement
+  | BuilderTextElement
+  | BuilderImageElement
+  | BuilderVideoElement
+  | BuilderFormElement
+  | BuilderSpacerElement
+  | BuilderButtonElement
+  | BuilderInnerSectionElement;
+
+export interface BuilderSection {
+  id: string;
+  name: string;
+  backgroundColor: string;
+  backgroundImage?: string;
+  textColor: string;
+  paddingTopPx: number;
+  paddingBottomPx: number;
+  maxWidth: 'boxed' | 'full';
+  columns: 1 | 2 | 3;
+  gapPx: number;
+  borderRadiusPx: number;
+  elements: BuilderElement[];
+}
+
+export interface BuilderPage {
+  id: string;
+  title: string;
+  slug: string; // e.g. "desert-camp-2027" -> /desert-camp-2027/  |  "__home__" appends to homepage
+  status: 'publish' | 'draft';
+  accessLevel: ItemAccessLevel;
+  categories: string[];
+  sections: BuilderSection[];
+  updatedAt: string;
+}
+
+export interface BuilderTemplate {
+  id: string;
+  name: string;
+  scope: 'section' | 'page';
+  description: string;
+  sections: BuilderSection[];
+  createdAt: string;
+}

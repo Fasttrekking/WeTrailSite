@@ -1,3 +1,5 @@
+import type { BuilderPage, BuilderTemplate } from './builder';
+
 export interface SiteIndexItem {
   id: string;
   postType: 'page' | 'post' | 'mec-events' | 'e-landing-page';
@@ -160,4 +162,6 @@ export interface SiteDesignConfig {
       accessLevel?: ItemAccessLevel;
     }
   >;
+  builderPages: BuilderPage[];
+  savedTemplates: BuilderTemplate[];
 }

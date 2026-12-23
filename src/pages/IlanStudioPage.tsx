@@ -31,10 +31,11 @@ import { APP_URL } from '../components/Layout';
 import { useSiteConfig } from '../context/SiteConfigContext';
 import { hasSupabaseConfig } from '../services/supabase';
 import { AnimatedHeading } from '../components/AnimatedHeading';
+import { PageBuilderPanel } from '../components/PageBuilderPanel';
 
 const siteIndex = rawIndex as SiteIndexItem[];
 
-type StudioTab = 'design' | 'gpx_search' | 'categories' | 'archive';
+type StudioTab = 'builder' | 'design' | 'gpx_search' | 'categories' | 'archive';
 
 export const IlanStudioPage: React.FC = () => {
   const {
@@ -51,7 +52,7 @@ export const IlanStudioPage: React.FC = () => {
   } = useSiteConfig();
 
   const [draft, setDraft] = useState<SiteDesignConfig>(config);
-  const [studioTab, setStudioTab] = useState<StudioTab>('design');
+  const [studioTab, setStudioTab] = useState<StudioTab>('builder');
   const [toast, setToast] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -409,6 +410,7 @@ export const IlanStudioPage: React.FC = () => {
         <div className="wts-container">
           <div className="wts-pills" style={{ marginTop: 0 }}>
             {[
+              { id: 'builder' as const, label: '🧱 בונה עמודים ותבניות (כמו אלמנטור)', icon: Palette },
               { id: 'design' as const, label: '🎨 עיצוב, Hero, כפתורים ואזורים', icon: Palette },
               { id: 'gpx_search' as const, label: '🔒 גישת GPX למכירה/מנויים + חיפוש', icon: Lock },
               { id: 'categories' as const, label: '🏷️ קטגוריות והרשאות עמודים ופוסטים', icon: Tag },
@@ -424,6 +426,17 @@ export const IlanStudioPage: React.FC = () => {
               </button>
             ))}
           </div>
+
+          {/* TAB 0: ELEMENTOR-STYLE PAGE & SECTION BUILDER + REUSABLE TEMPLATES */}
+          {studioTab === 'builder' ? (
+            <PageBuilderPanel
+              draft={draft}
+              setDraft={setDraft}
+              onSaveAll={handleSave}
+              saving={saving}
+              showToast={showToast}
+            />
+          ) : null}
 
           {/* TAB 1: FULL VISUAL CUSTOMIZER (#1, #2, #3, #6, #7, #8, #9) */}
           {studioTab === 'design' ? (

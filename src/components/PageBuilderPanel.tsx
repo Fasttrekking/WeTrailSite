@@ -1,0 +1,1279 @@
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowDown,
+  ArrowUp,
+  BookmarkPlus,
+  Columns,
+  Copy,
+  Eye,
+  FilePlus2,
+  FormInput,
+  Heading,
+  Image as ImageIcon,
+  LayoutTemplate,
+  Minus,
+  MousePointerClick,
+  Plus,
+  Save,
+  Trash2,
+  Type,
+  Video,
+} from 'lucide-react';
+import type {
+  BuilderElement,
+  BuilderElementType,
+  BuilderInnerSectionElement,
+  BuilderPage,
+  BuilderSection,
+  BuilderTemplate,
+  TextAlign,
+} from '../types/builder';
+import type { HeadingAnimationType, ItemAccessLevel, SiteDesignConfig } from '../types/site';
+import {
+  cloneSectionsWithFreshIds,
+  createDefaultElement,
+  createEmptySection,
+  uid,
+} from '../data/builderTemplates';
+import { BuilderRenderer } from './BuilderRenderer';
+
+interface Props {
+  draft: SiteDesignConfig;
+  setDraft: React.Dispatch<React.SetStateAction<SiteDesignConfig>>;
+  onSaveAll: () => Promise<void>;
+  saving: boolean;
+  showToast: (msg: string) => void;
+}
+
+const ELEMENT_PALETTE: { type: BuilderElementType; label: string; icon: React.FC<{ size?: number }> }[] = [
+  { type: 'heading', label: 'כותרת', icon: Heading },
+  { type: 'text', label: 'טקסט', icon: Type },
+  { type: 'image', label: 'תמונה', icon: ImageIcon },
+  { type: 'video', label: 'וידאו', icon: Video },
+  { type: 'form', label: 'טופס רישום', icon: FormInput },
+  { type: 'button', label: 'כפתור / UPay', icon: MousePointerClick },
+  { type: 'spacer', label: 'רווח / קו', icon: Minus },
+  { type: 'inner_section', label: 'אזור פנימי', icon: Columns },
+];
+
+function compressUploadedImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 1280;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return resolve(String(reader.result));
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => resolve(String(reader.result));
+      img.src = String(reader.result);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+export const PageBuilderPanel: React.FC<Props> = ({
+  draft,
+  setDraft,
+  onSaveAll,
+  saving,
+  showToast,
+}) => {
+  const pages = draft.builderPages || [];
+  const [activePageId, setActivePageId] = useState<string>(pages[0]?.id || 'bp-home');
+  const [showTemplatesDrawer, setShowTemplatesDrawer] = useState(false);
+  const [showLivePreview, setShowLivePreview] = useState(true);
+  const [expandedElId, setExpandedElId] = useState<string | null>(null);
+  const [newPageTitle, setNewPageTitle] = useState('');
+  const [newPageSlug, setNewPageSlug] = useState('');
+  const [showNewPageForm, setShowNewPageForm] = useState(false);
+
+  const activePage = pages.find((p) => p.id === activePageId) || pages[0];
+
+  const updateActivePage = (updater: (page: BuilderPage) => BuilderPage) => {
+    if (!activePage) return;
+    setDraft((prev) => ({
+      ...prev,
+      builderPages: prev.builderPages.map((p) =>
+        p.id === activePage.id ? { ...updater(p), updatedAt: new Date().toISOString() } : p
+      ),
+    }));
+  };
+
+  const handleCreateNewPage = (e: React.FormEvent) => {
+    e.preventDefault();
+    const title = newPageTitle.trim();
+    if (!title) return;
+    const rawSlug = (newPageSlug.trim() || title)
+      .toLowerCase()
+      .replace(/^\/+|\/+$/g, '')
+      .replace(/\s+/g, '-')
+      .replace(/[^a-z0-9\u0590-\u05ff_-]/gi, '');
+    if (!rawSlug || rawSlug === '__home__' || rawSlug === 'studio') {
+      showToast('נא לבחור כתובת URL תקינה לעמוד');
+      return;
+    }
+    const created: BuilderPage = {
+      id: uid('bp'),
+      title,
+      slug: rawSlug,
+      status: 'publish',
+      accessLevel: 'public',
+      categories: ['פתוח לכולם'],
+      sections: [createEmptySection('אזור פתיחה')],
+      updatedAt: new Date().toISOString(),
+    };
+    setDraft((prev) => ({ ...prev, builderPages: [...prev.builderPages, created] }));
+    setActivePageId(created.id);
+    setNewPageTitle('');
+    setNewPageSlug('');
+    setShowNewPageForm(false);
+    showToast(`נוצר עמוד חדש: /${rawSlug}/ — אל תשכחי ללחוץ שמירה!`);
+  };
+
+  const handleDeleteActivePage = () => {
+    if (!activePage || activePage.slug === '__home__') return;
+    setDraft((prev) => ({
+      ...prev,
+      builderPages: prev.builderPages.filter((p) => p.id !== activePage.id),
+    }));
+    setActivePageId('bp-home');
+    showToast('העמוד נמחק (לחצי שמירה לעדכון קבוע)');
+  };
+
+  const handleSaveAsTemplate = (scope: 'section' | 'page', sections: BuilderSection[], defaultName: string) => {
+    const name = window.prompt(
+      scope === 'page' ? 'שם התבנית לשמירת העמוד לשימוש חוזר:' : 'שם התבנית לשמירת האזור לשימוש חוזר:',
+      defaultName
+    );
+    if (!name || !name.trim()) return;
+    const tpl: BuilderTemplate = {
+      id: uid('tpl'),
+      name: name.trim(),
+      scope,
+      description: scope === 'page' ? `תבנית עמוד (${sections.length} אזורים)` : 'תבנית אזור מעוצב',
+      sections: cloneSectionsWithFreshIds(sections),
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    setDraft((prev) => ({ ...prev, savedTemplates: [tpl, ...(prev.savedTemplates || [])] }));
+    showToast(`התבנית "${tpl.name}" נשמרה לשימוש חוזר!`);
+  };
+
+  const handleImportTemplate = (tpl: BuilderTemplate, mode: 'append' | 'replace') => {
+    const cloned = cloneSectionsWithFreshIds(tpl.sections);
+    updateActivePage((p) => ({
+      ...p,
+      sections: mode === 'replace' ? cloned : [...p.sections, ...cloned],
+    }));
+    setShowTemplatesDrawer(false);
+    showToast(`יובאה התבנית "${tpl.name}"!`);
+  };
+
+  const updateSection = (secId: string, patch: Partial<BuilderSection>) => {
+    updateActivePage((p) => ({
+      ...p,
+      sections: p.sections.map((s) => (s.id === secId ? { ...s, ...patch } : s)),
+    }));
+  };
+
+  const moveSection = (index: number, dir: -1 | 1) => {
+    updateActivePage((p) => {
+      const next = [...p.sections];
+      const target = index + dir;
+      if (target < 0 || target >= next.length) return p;
+      [next[index], next[target]] = [next[target], next[index]];
+      return { ...p, sections: next };
+    });
+  };
+
+  const updateElementInSection = (
+    secId: string,
+    elId: string,
+    updater: (el: BuilderElement) => BuilderElement
+  ) => {
+    updateActivePage((p) => ({
+      ...p,
+      sections: p.sections.map((s) =>
+        s.id === secId ? { ...s, elements: s.elements.map((e) => (e.id === elId ? updater(e) : e)) } : s
+      ),
+    }));
+  };
+
+  const deleteElementInSection = (secId: string, elId: string) => {
+    updateActivePage((p) => ({
+      ...p,
+      sections: p.sections.map((s) =>
+        s.id === secId ? { ...s, elements: s.elements.filter((e) => e.id !== elId) } : s
+      ),
+    }));
+  };
+
+  const moveElementInSection = (secId: string, idx: number, dir: -1 | 1) => {
+    updateActivePage((p) => ({
+      ...p,
+      sections: p.sections.map((s) => {
+        if (s.id !== secId) return s;
+        const arr = [...s.elements];
+        const target = idx + dir;
+        if (target < 0 || target >= arr.length) return s;
+        [arr[idx], arr[target]] = [arr[target], arr[idx]];
+        return { ...s, elements: arr };
+      }),
+    }));
+  };
+
+  const renderElementEditor = (
+    el: BuilderElement,
+    onChange: (next: BuilderElement) => void,
+    isChild = false
+  ) => {
+    switch (el.type) {
+      case 'heading':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <input
+              className="wts-input"
+              placeholder="טקסט הכותרת"
+              value={el.text}
+              onChange={(e) => onChange({ ...el, text: e.target.value })}
+            />
+            <div className="wts-grid-4">
+              <select
+                className="wts-input"
+                value={el.tag}
+                onChange={(e) => onChange({ ...el, tag: e.target.value as 'h1' | 'h2' | 'h3' })}
+              >
+                <option value="h1">כותרת ראשית (H1)</option>
+                <option value="h2">כותרת משנית (H2)</option>
+                <option value="h3">כותרת קטנה (H3)</option>
+              </select>
+              <select
+                className="wts-input"
+                value={el.align}
+                onChange={(e) => onChange({ ...el, align: e.target.value as TextAlign })}
+              >
+                <option value="right">יישור לימין</option>
+                <option value="center">יישור למרכז</option>
+                <option value="left">יישור לשמאל</option>
+              </select>
+              <select
+                className="wts-input"
+                value={el.animation}
+                onChange={(e) =>
+                  onChange({ ...el, animation: e.target.value as 'default' | HeadingAnimationType })
+                }
+              >
+                <option value="default">גלישה (ברירת מחדל)</option>
+                <option value="slide_up">גלישה מלמטה</option>
+                <option value="slide_right">גלישה מהצד</option>
+                <option value="fade">הופעה רכה</option>
+                <option value="none">ללא גלישה</option>
+              </select>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <input
+                  type="number"
+                  min={16}
+                  max={84}
+                  className="wts-input"
+                  value={el.fontSizePx}
+                  onChange={(e) => onChange({ ...el, fontSizePx: Number(e.target.value) || 28 })}
+                  title="גודל פונט"
+                />
+                <input
+                  type="color"
+                  value={el.color}
+                  onChange={(e) => onChange({ ...el, color: e.target.value })}
+                  style={{ width: 42, height: 38, border: 0 }}
+                  title="צבע כותרת"
+                />
+              </div>
+            </div>
+          </div>
+        );
+
+      case 'text':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <textarea
+              className="wts-input"
+              rows={4}
+              value={el.content}
+              onChange={(e) => onChange({ ...el, content: e.target.value })}
+            />
+            <div className="wts-grid-3">
+              <select
+                className="wts-input"
+                value={el.align}
+                onChange={(e) => onChange({ ...el, align: e.target.value as TextAlign })}
+              >
+                <option value="right">יישור לימין</option>
+                <option value="center">יישור למרכז</option>
+                <option value="left">יישור לשמאל</option>
+              </select>
+              <input
+                type="number"
+                min={12}
+                max={32}
+                className="wts-input"
+                value={el.fontSizePx}
+                onChange={(e) => onChange({ ...el, fontSizePx: Number(e.target.value) || 16 })}
+              />
+              <input
+                type="color"
+                value={el.color}
+                onChange={(e) => onChange({ ...el, color: e.target.value })}
+                style={{ width: '100%', height: 38, border: 0 }}
+              />
+            </div>
+          </div>
+        );
+
+      case 'image':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <input
+                className="wts-input"
+                dir="ltr"
+                style={{ flex: '1 1 220px' }}
+                placeholder="קישור לתמונה (https://...) או העלי קובץ מהמכשיר"
+                value={el.url}
+                onChange={(e) => onChange({ ...el, url: e.target.value })}
+              />
+              <label className="wts-btn wts-btn--dark-outline" style={{ padding: '8px 14px', fontSize: 13 }}>
+                העלאת תמונה
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const dataUrl = await compressUploadedImage(f);
+                    onChange({ ...el, url: dataUrl });
+                    showToast('התמונה נטענה בהצלחה!');
+                  }}
+                />
+              </label>
+            </div>
+            <div className="wts-grid-4">
+              <div>
+                <label className="wts-label">רוחב: {el.widthPct}%</label>
+                <input
+                  type="range"
+                  min={25}
+                  max={100}
+                  value={el.widthPct}
+                  onChange={(e) => onChange({ ...el, widthPct: Number(e.target.value) })}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div>
+                <label className="wts-label">גובה מקסימלי: {el.maxHeightPx}px</label>
+                <input
+                  type="range"
+                  min={140}
+                  max={720}
+                  step={20}
+                  value={el.maxHeightPx}
+                  onChange={(e) => onChange({ ...el, maxHeightPx: Number(e.target.value) })}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div>
+                <label className="wts-label">עיגול פינות: {el.borderRadiusPx}px</label>
+                <input
+                  type="range"
+                  min={0}
+                  max={32}
+                  value={el.borderRadiusPx}
+                  onChange={(e) => onChange({ ...el, borderRadiusPx: Number(e.target.value) })}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div>
+                <label className="wts-label">יישור</label>
+                <select
+                  className="wts-input"
+                  value={el.align}
+                  onChange={(e) => onChange({ ...el, align: e.target.value as TextAlign })}
+                >
+                  <option value="right">ימין</option>
+                  <option value="center">מרכז</option>
+                  <option value="left">שמאל</option>
+                </select>
+              </div>
+            </div>
+            <input
+              className="wts-input"
+              dir="ltr"
+              placeholder="קישור בלחיצה על התמונה (אופציונלי)"
+              value={el.linkUrl || ''}
+              onChange={(e) => onChange({ ...el, linkUrl: e.target.value })}
+            />
+          </div>
+        );
+
+      case 'video':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <input
+              className="wts-input"
+              dir="ltr"
+              placeholder="קישור YouTube או Vimeo (למשל https://youtu.be/...)"
+              value={el.url}
+              onChange={(e) => onChange({ ...el, url: e.target.value })}
+            />
+            <div className="wts-grid-2">
+              <select
+                className="wts-input"
+                value={el.aspectRatio}
+                onChange={(e) =>
+                  onChange({ ...el, aspectRatio: e.target.value as '16:9' | '4:3' | '9:16' })
+                }
+              >
+                <option value="16:9">מסך רחב (16:9)</option>
+                <option value="4:3">קלאסי (4:3)</option>
+                <option value="9:16">אנכי לרילס / מובייל (9:16)</option>
+              </select>
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>
+                  עיגול פינות: {el.borderRadiusPx}px
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={24}
+                  value={el.borderRadiusPx}
+                  onChange={(e) => onChange({ ...el, borderRadiusPx: Number(e.target.value) })}
+                  style={{ width: '100%' }}
+                />
+              </div>
+            </div>
+          </div>
+        );
+
+      case 'form':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="wts-grid-3">
+              <div>
+                <label className="wts-label">שם האירוע (ייפתח גיליון בשם זה ב-Google Sheets!)</label>
+                <input
+                  className="wts-input"
+                  value={el.eventName}
+                  onChange={(e) => onChange({ ...el, eventName: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="wts-label">כותרת מעל הטופס</label>
+                <input
+                  className="wts-input"
+                  value={el.heading}
+                  onChange={(e) => onChange({ ...el, heading: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="wts-label">טקסט כפתור השליחה</label>
+                <input
+                  className="wts-input"
+                  value={el.buttonText}
+                  onChange={(e) => onChange({ ...el, buttonText: e.target.value })}
+                />
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 13.5 }}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={el.showNationalId}
+                  onChange={(e) => onChange({ ...el, showNationalId: e.target.checked })}
+                />{' '}
+                תעודת זהות
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={el.showCity}
+                  onChange={(e) => onChange({ ...el, showCity: e.target.checked })}
+                />{' '}
+                עיר
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={el.showShirtSize}
+                  onChange={(e) => onChange({ ...el, showShirtSize: e.target.checked })}
+                />{' '}
+                מידת חולצה
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={el.showNotes}
+                  onChange={(e) => onChange({ ...el, showNotes: e.target.checked })}
+                />{' '}
+                הערות
+              </label>
+            </div>
+          </div>
+        );
+
+      case 'spacer':
+        return (
+          <div className="wts-grid-3" style={{ alignItems: 'center' }}>
+            <div>
+              <label className="wts-label" style={{ marginTop: 0 }}>
+                גובה הרווח: {el.heightPx}px
+              </label>
+              <input
+                type="range"
+                min={8}
+                max={180}
+                value={el.heightPx}
+                onChange={(e) => onChange({ ...el, heightPx: Number(e.target.value) })}
+                style={{ width: '100%' }}
+              />
+            </div>
+            <label style={{ fontSize: 14, fontWeight: 700 }}>
+              <input
+                type="checkbox"
+                checked={el.showDivider}
+                onChange={(e) => onChange({ ...el, showDivider: e.target.checked })}
+              />{' '}
+              הצג קו מפריד באמצע
+            </label>
+            <input
+              type="color"
+              value={el.dividerColor}
+              onChange={(e) => onChange({ ...el, dividerColor: e.target.value })}
+              style={{ width: '100%', height: 36, border: 0 }}
+            />
+          </div>
+        );
+
+      case 'button':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="wts-grid-2">
+              <input
+                className="wts-input"
+                placeholder="טקסט הכפתור"
+                value={el.label}
+                onChange={(e) => onChange({ ...el, label: e.target.value })}
+              />
+              <input
+                className="wts-input"
+                dir="ltr"
+                placeholder="קישור יעד (UPay או /2joinus/)"
+                value={el.url}
+                onChange={(e) => onChange({ ...el, url: e.target.value })}
+              />
+            </div>
+            <div className="wts-grid-4">
+              <select
+                className="wts-input"
+                value={el.align}
+                onChange={(e) => onChange({ ...el, align: e.target.value as TextAlign })}
+              >
+                <option value="right">יישור לימין</option>
+                <option value="center">יישור למרכז</option>
+                <option value="left">יישור לשמאל</option>
+              </select>
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>
+                  פינות: {el.radiusPx}px
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={32}
+                  value={el.radiusPx}
+                  onChange={(e) => onChange({ ...el, radiusPx: Number(e.target.value) })}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <input
+                type="color"
+                value={el.bgColor}
+                onChange={(e) => onChange({ ...el, bgColor: e.target.value })}
+                style={{ width: '100%', height: 36, border: 0 }}
+                title="צבע רקע"
+              />
+              <input
+                type="color"
+                value={el.textColor}
+                onChange={(e) => onChange({ ...el, textColor: e.target.value })}
+                style={{ width: '100%', height: 36, border: 0 }}
+                title="צבע טקסט"
+              />
+            </div>
+          </div>
+        );
+
+      case 'inner_section': {
+        if (isChild) return null;
+        const inner = el as BuilderInnerSectionElement;
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="wts-grid-4">
+              <select
+                className="wts-input"
+                value={inner.columns}
+                onChange={(e) => onChange({ ...inner, columns: Number(e.target.value) as 1 | 2 | 3 })}
+              >
+                <option value={1}>עמודה 1</option>
+                <option value={2}>2 עמודות</option>
+                <option value={3}>3 עמודות</option>
+              </select>
+              <input
+                type="color"
+                value={inner.backgroundColor}
+                onChange={(e) => onChange({ ...inner, backgroundColor: e.target.value })}
+                style={{ width: '100%', height: 38, border: 0 }}
+                title="רקע אזור פנימי"
+              />
+              <input
+                type="color"
+                value={inner.borderColor}
+                onChange={(e) => onChange({ ...inner, borderColor: e.target.value })}
+                style={{ width: '100%', height: 38, border: 0 }}
+                title="צבע מסגרת"
+              />
+              <div>
+                <label className="wts-label" style={{ marginTop: 0 }}>
+                  פינות: {inner.borderRadiusPx}px · ריווח: {inner.paddingPx}px
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={24}
+                  value={inner.borderRadiusPx}
+                  onChange={(e) => onChange({ ...inner, borderRadiusPx: Number(e.target.value) })}
+                  style={{ width: '100%' }}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {ELEMENT_PALETTE.filter((p) => p.type !== 'inner_section').map((p) => (
+                <button
+                  key={p.type}
+                  type="button"
+                  className="wts-pill"
+                  style={{ padding: '4px 10px', fontSize: 12 }}
+                  onClick={() => {
+                    const child = createDefaultElement(p.type) as Exclude<
+                      BuilderElement,
+                      BuilderInnerSectionElement
+                    >;
+                    onChange({ ...inner, children: [...inner.children, child] });
+                  }}
+                >
+                  + {p.label}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingRight: 12, borderRight: '3px solid #e27056' }}>
+              {inner.children.map((child, cIdx) => (
+                <div key={child.id} style={{ padding: 10, background: '#fff', border: '1px solid var(--wts-border)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 12.5 }}>
+                    <strong>
+                      {cIdx + 1}. {ELEMENT_PALETTE.find((p) => p.type === child.type)?.label}
+                    </strong>
+                    <button
+                      type="button"
+                      className="wts-pill"
+                      style={{ padding: '2px 8px', fontSize: 11 }}
+                      onClick={() =>
+                        onChange({
+                          ...inner,
+                          children: inner.children.filter((x) => x.id !== child.id),
+                        })
+                      }
+                    >
+                      הסר
+                    </button>
+                  </div>
+                  {renderElementEditor(
+                    child,
+                    (updated) =>
+                      onChange({
+                        ...inner,
+                        children: inner.children.map((x) =>
+                          x.id === child.id
+                            ? (updated as Exclude<BuilderElement, BuilderInnerSectionElement>)
+                            : x
+                        ),
+                      }),
+                    true
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      }
+    }
+  };
+
+  return (
+    <div>
+      {/* TOP BAR: Page Selector + New Page + Templates + Save */}
+      <div className="wts-card" style={{ padding: 16, marginBottom: 16, background: '#fdf1ed' }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', flex: '1 1 320px' }}>
+            <select
+              className="wts-input"
+              style={{ width: 'auto', minWidth: 240, fontWeight: 700 }}
+              value={activePage?.id || ''}
+              onChange={(e) => setActivePageId(e.target.value)}
+            >
+              {pages.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.slug === '__home__' ? '🏠 דף הבית (אזורים נוספים)' : `📄 ${p.title} (/${p.slug}/)`}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="wts-btn wts-btn--dark-outline"
+              onClick={() => setShowNewPageForm((v) => !v)}
+            >
+              <FilePlus2 size={15} /> עמוד / דף נחיתה חדש
+            </button>
+            <button
+              type="button"
+              className="wts-btn wts-btn--dark-outline"
+              onClick={() => setShowTemplatesDrawer((v) => !v)}
+            >
+              <LayoutTemplate size={15} /> ייבוא מתבנית שמורה ({draft.savedTemplates.length})
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="wts-pill"
+              onClick={() => setShowLivePreview((v) => !v)}
+            >
+              <Eye size={14} style={{ verticalAlign: 'middle' }} />{' '}
+              {showLivePreview ? 'הסתר תצוגה חיה' : 'הצג תצוגה חיה'}
+            </button>
+            {activePage && activePage.sections.length > 0 ? (
+              <button
+                type="button"
+                className="wts-pill"
+                onClick={() => handleSaveAsTemplate('page', activePage.sections, activePage.title)}
+              >
+                <BookmarkPlus size={14} style={{ verticalAlign: 'middle' }} /> שמור עמוד כתבנית
+              </button>
+            ) : null}
+            <button type="button" className="wts-btn" onClick={onSaveAll} disabled={saving}>
+              <Save size={15} /> {saving ? 'שומר...' : 'שמירה ופרסום'}
+            </button>
+          </div>
+        </div>
+
+        {/* Create New Page Mini-Form */}
+        {showNewPageForm ? (
+          <form
+            onSubmit={handleCreateNewPage}
+            style={{
+              marginTop: 14,
+              paddingTop: 14,
+              borderTop: '1px solid rgba(16,8,54,0.15)',
+              display: 'flex',
+              gap: 10,
+              flexWrap: 'wrap',
+              alignItems: 'flex-end',
+            }}
+          >
+            <div style={{ flex: '1 1 200px' }}>
+              <label className="wts-label" style={{ marginTop: 0 }}>
+                שם העמוד / דף הנחיתה
+              </label>
+              <input
+                className="wts-input"
+                required
+                placeholder="למשל: מסע מדבר אביב 2027"
+                value={newPageTitle}
+                onChange={(e) => setNewPageTitle(e.target.value)}
+              />
+            </div>
+            <div style={{ flex: '1 1 180px' }}>
+              <label className="wts-label" style={{ marginTop: 0 }}>
+                כתובת URL (באנגלית או עברית)
+              </label>
+              <input
+                className="wts-input"
+                dir="ltr"
+                placeholder="desert-spring-2027"
+                value={newPageSlug}
+                onChange={(e) => setNewPageSlug(e.target.value)}
+              />
+            </div>
+            <button type="submit" className="wts-btn">
+              יצירת עמוד
+            </button>
+          </form>
+        ) : null}
+
+        {/* Active Custom Page Settings (slug, status, access level, live link) */}
+        {activePage && activePage.slug !== '__home__' ? (
+          <div
+            style={{
+              marginTop: 12,
+              paddingTop: 12,
+              borderTop: '1px solid rgba(16,8,54,0.12)',
+              display: 'flex',
+              gap: 10,
+              flexWrap: 'wrap',
+              alignItems: 'center',
+            }}
+          >
+            <input
+              className="wts-input"
+              style={{ width: 220 }}
+              value={activePage.title}
+              onChange={(e) => updateActivePage((p) => ({ ...p, title: e.target.value }))}
+            />
+            <select
+              className="wts-input"
+              style={{ width: 'auto' }}
+              value={activePage.accessLevel}
+              onChange={(e) =>
+                updateActivePage((p) => ({ ...p, accessLevel: e.target.value as ItemAccessLevel }))
+              }
+            >
+              <option value="public">🌐 פתוח לכולם</option>
+              <option value="members_only">🔐 למנויים פעילים בלבד</option>
+              <option value="admin_only">⛔ לאדמין בלבד</option>
+            </select>
+            <Link to={`/${activePage.slug}/`} className="wts-pill" style={{ fontWeight: 700 }}>
+              פתיחת העמוד החי: /{activePage.slug}/ ↗
+            </Link>
+            <button
+              type="button"
+              className="wts-pill"
+              style={{ color: '#b42318' }}
+              onClick={handleDeleteActivePage}
+            >
+              <Trash2 size={13} style={{ verticalAlign: 'middle' }} /> מחיקת עמוד
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {/* SAVED TEMPLATES DRAWER (Import / Delete reusable templates) */}
+      {showTemplatesDrawer ? (
+        <div
+          className="wts-card"
+          style={{ padding: 18, marginBottom: 18, borderColor: '#e27056', borderWidth: 2 }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <h3 style={{ margin: 0, color: '#100836' }}>
+              📥 ספריית התבניות השמורות שלך ({draft.savedTemplates.length})
+            </h3>
+            <button type="button" className="wts-pill" onClick={() => setShowTemplatesDrawer(false)}>
+              סגירה
+            </button>
+          </div>
+          <div className="wts-grid-3">
+            {draft.savedTemplates.map((tpl) => (
+              <div key={tpl.id} className="wts-card" style={{ padding: 14 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+                  <span className="wts-chip wts-chip--navy">
+                    {tpl.scope === 'page' ? 'תבנית עמוד שלם' : 'תבנית אזור'}
+                  </span>
+                  <button
+                    type="button"
+                    style={{ background: 'none', border: 0, color: '#b42318', cursor: 'pointer' }}
+                    title="מחיקת תבנית"
+                    onClick={() =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        savedTemplates: prev.savedTemplates.filter((x) => x.id !== tpl.id),
+                      }))
+                    }
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+                <strong style={{ marginTop: 8, fontSize: 16, color: '#100836' }}>{tpl.name}</strong>
+                <div className="wts-card-meta" style={{ margin: '4px 0 12px', flex: 1 }}>
+                  {tpl.description}
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="wts-btn"
+                    style={{ padding: '7px 12px', fontSize: 12.5, flex: 1 }}
+                    onClick={() => handleImportTemplate(tpl, 'append')}
+                  >
+                    + הוסף לעמוד
+                  </button>
+                  {tpl.scope === 'page' ? (
+                    <button
+                      type="button"
+                      className="wts-btn wts-btn--dark-outline"
+                      style={{ padding: '7px 12px', fontSize: 12.5 }}
+                      onClick={() => handleImportTemplate(tpl, 'replace')}
+                    >
+                      החלף עמוד
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {/* SECTIONS EDITOR STACK */}
+      {activePage ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {activePage.sections.length === 0 ? (
+            <div className="wts-card" style={{ padding: 28, textAlign: 'center' }}>
+              <p className="wts-card-meta" style={{ marginTop: 0 }}>
+                עדיין אין אזורים מותאמים בעמוד זה. הוסיפי אזור חדש או ייבאי תבנית מוכנה בלחיצה!
+              </p>
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="wts-btn"
+                  onClick={() =>
+                    updateActivePage((p) => ({
+                      ...p,
+                      sections: [...p.sections, createEmptySection('אזור 1')],
+                    }))
+                  }
+                >
+                  <Plus size={16} /> הוספת אזור חדש
+                </button>
+                <button
+                  type="button"
+                  className="wts-btn wts-btn--dark-outline"
+                  onClick={() => setShowTemplatesDrawer(true)}
+                >
+                  <LayoutTemplate size={16} /> ייבוא מתבנית שמורה
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {activePage.sections.map((sec, sIdx) => (
+            <div key={sec.id} className="wts-card" style={{ padding: 16, borderColor: '#100836' }}>
+              {/* Section Header & Controls */}
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                  paddingBottom: 12,
+                  borderBottom: '1px solid var(--wts-border)',
+                }}
+              >
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flex: '1 1 220px' }}>
+                  <span className="wts-chip wts-chip--navy">אזור {sIdx + 1}</span>
+                  <input
+                    className="wts-input"
+                    style={{ maxWidth: 260, padding: '6px 10px', fontWeight: 700 }}
+                    value={sec.name}
+                    onChange={(e) => updateSection(sec.id, { name: e.target.value })}
+                  />
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button type="button" className="wts-pill" title="הזז למעלה" onClick={() => moveSection(sIdx, -1)}>
+                    <ArrowUp size={14} />
+                  </button>
+                  <button type="button" className="wts-pill" title="הזז למטה" onClick={() => moveSection(sIdx, 1)}>
+                    <ArrowDown size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="wts-pill"
+                    title="שכפול אזור"
+                    onClick={() =>
+                      updateActivePage((p) => ({
+                        ...p,
+                        sections: [
+                          ...p.sections.slice(0, sIdx + 1),
+                          ...cloneSectionsWithFreshIds([sec]),
+                          ...p.sections.slice(sIdx + 1),
+                        ],
+                      }))
+                    }
+                  >
+                    <Copy size={14} /> שכפל
+                  </button>
+                  <button
+                    type="button"
+                    className="wts-pill"
+                    title="שמור אזור כתבנית לשימוש חוזר"
+                    onClick={() => handleSaveAsTemplate('section', [sec], sec.name)}
+                  >
+                    <BookmarkPlus size={14} /> שמור כתבנית
+                  </button>
+                  <button
+                    type="button"
+                    className="wts-pill"
+                    style={{ color: '#b42318' }}
+                    onClick={() =>
+                      updateActivePage((p) => ({
+                        ...p,
+                        sections: p.sections.filter((x) => x.id !== sec.id),
+                      }))
+                    }
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Section Visual Settings (Background, Columns, Width, Padding) */}
+              <div className="wts-grid-4" style={{ marginTop: 10 }}>
+                <div>
+                  <label className="wts-label">רקע אזור</label>
+                  <input
+                    type="color"
+                    value={sec.backgroundColor}
+                    onChange={(e) => updateSection(sec.id, { backgroundColor: e.target.value })}
+                    style={{ width: '100%', height: 36, border: 0 }}
+                  />
+                </div>
+                <div>
+                  <label className="wts-label">עמודות באזור</label>
+                  <select
+                    className="wts-input"
+                    value={sec.columns}
+                    onChange={(e) =>
+                      updateSection(sec.id, { columns: Number(e.target.value) as 1 | 2 | 3 })
+                    }
+                  >
+                    <option value={1}>עמודה 1</option>
+                    <option value={2}>2 עמודות</option>
+                    <option value={3}>3 עמודות</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="wts-label">רוחב תוכן</label>
+                  <select
+                    className="wts-input"
+                    value={sec.maxWidth}
+                    onChange={(e) =>
+                      updateSection(sec.id, { maxWidth: e.target.value as 'boxed' | 'full' })
+                    }
+                  >
+                    <option value="boxed">מרוכז (Boxed)</option>
+                    <option value="full">רוחב מלא (Full)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="wts-label">ריווח עליון/תחתון: {sec.paddingTopPx}px</label>
+                  <input
+                    type="range"
+                    min={0}
+                    max={120}
+                    step={4}
+                    value={sec.paddingTopPx}
+                    onChange={(e) =>
+                      updateSection(sec.id, {
+                        paddingTopPx: Number(e.target.value),
+                        paddingBottomPx: Number(e.target.value),
+                      })
+                    }
+                    style={{ width: '100%' }}
+                  />
+                </div>
+              </div>
+
+              {/* Elements Inside Section */}
+              <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {sec.elements.map((el, eIdx) => {
+                  const meta = ELEMENT_PALETTE.find((p) => p.type === el.type);
+                  const isOpen = expandedElId === el.id;
+                  return (
+                    <div
+                      key={el.id}
+                      style={{
+                        border: '1px solid var(--wts-border)',
+                        background: isOpen ? '#fdf1ed' : '#fafafa',
+                        padding: 10,
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 8,
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setExpandedElId(isOpen ? null : el.id)}
+                          style={{
+                            background: 'none',
+                            border: 0,
+                            fontFamily: 'inherit',
+                            fontWeight: 800,
+                            fontSize: 14,
+                            color: '#100836',
+                            cursor: 'pointer',
+                            textAlign: 'right',
+                            flex: 1,
+                          }}
+                        >
+                          {isOpen ? '▼' : '◀'} {meta?.label}:{' '}
+                          <span style={{ fontWeight: 500, color: '#4b476a' }}>
+                            {el.type === 'heading'
+                              ? el.text
+                              : el.type === 'text'
+                                ? el.content.slice(0, 40)
+                                : el.type === 'form'
+                                  ? el.eventName
+                                  : el.type === 'button'
+                                    ? el.label
+                                    : el.type === 'spacer'
+                                      ? `${el.heightPx}px`
+                                      : el.type === 'inner_section'
+                                        ? `${el.columns} עמודות (${el.children.length} אלמנטים)`
+                                        : el.url || 'ללא קישור'}
+                          </span>
+                        </button>
+                        <div style={{ display: 'flex', gap: 4 }}>
+                          <button
+                            type="button"
+                            className="wts-pill"
+                            style={{ padding: '3px 7px' }}
+                            onClick={() => moveElementInSection(sec.id, eIdx, -1)}
+                          >
+                            <ArrowUp size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            className="wts-pill"
+                            style={{ padding: '3px 7px' }}
+                            onClick={() => moveElementInSection(sec.id, eIdx, 1)}
+                          >
+                            <ArrowDown size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            className="wts-pill"
+                            style={{ padding: '3px 7px', color: '#b42318' }}
+                            onClick={() => deleteElementInSection(sec.id, el.id)}
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      </div>
+
+                      {isOpen ? (
+                        <div style={{ marginTop: 10 }}>
+                          {renderElementEditor(el, (nextEl) =>
+                            updateElementInSection(sec.id, el.id, () => nextEl)
+                          )}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Add Element Palette Toolbar */}
+              <div
+                style={{
+                  marginTop: 12,
+                  paddingTop: 12,
+                  borderTop: '1px dashed rgba(16,8,54,0.2)',
+                  display: 'flex',
+                  gap: 6,
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                }}
+              >
+                <span style={{ fontSize: 12.5, fontWeight: 800, color: '#4b476a', marginLeft: 4 }}>
+                  הוספת אלמנט לאזור:
+                </span>
+                {ELEMENT_PALETTE.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.type}
+                      type="button"
+                      className="wts-pill"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12.5, padding: '5px 10px' }}
+                      onClick={() => {
+                        const created = createDefaultElement(item.type);
+                        updateSection(sec.id, { elements: [...sec.elements, created] });
+                        setExpandedElId(created.id);
+                      }}
+                    >
+                      <Icon size={13} /> + {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+
+          {/* Bottom Add New Section Bar */}
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="wts-btn"
+              onClick={() =>
+                updateActivePage((p) => ({
+                  ...p,
+                  sections: [...p.sections, createEmptySection(`אזור ${p.sections.length + 1}`)],
+                }))
+              }
+            >
+              <Plus size={16} /> הוספת אזור חדש
+            </button>
+            <button
+              type="button"
+              className="wts-btn wts-btn--dark-outline"
+              onClick={() => setShowTemplatesDrawer(true)}
+            >
+              <LayoutTemplate size={16} /> ייבוא אזור / עמוד מתבנית
+            </button>
+          </div>
+
+          {/* LIVE VISUAL PREVIEW */}
+          {showLivePreview && activePage.sections.length > 0 ? (
+            <div style={{ marginTop: 14, border: '2px solid #e27056' }}>
+              <div
+                style={{
+                  background: '#100836',
+                  color: '#fff',
+                  padding: '8px 14px',
+                  fontSize: 13,
+                  fontWeight: 800,
+                }}
+              >
+                👁️ תצוגה מקדימה חיה של "{activePage.title}"
+              </div>
+              <BuilderRenderer sections={activePage.sections} />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+};

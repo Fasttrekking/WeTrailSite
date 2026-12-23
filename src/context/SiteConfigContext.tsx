@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from '../services/supabase';
+import { STARTER_TEMPLATES } from '../data/builderTemplates';
 import type {
   GpxAccessPolicy,
   HeadingAnimationType,
@@ -144,6 +145,19 @@ export const DEFAULT_SITE_CONFIG: SiteDesignConfig = {
     'למנהלת בלבד (מוסתר)',
   ],
   itemOverrides: {},
+  builderPages: [
+    {
+      id: 'bp-home',
+      title: 'דף הבית · אזורים מותאמים אישית',
+      slug: '__home__',
+      status: 'publish',
+      accessLevel: 'public',
+      categories: ['פתוח לכולם'],
+      sections: [],
+      updatedAt: '2026-12-23',
+    },
+  ],
+  savedTemplates: STARTER_TEMPLATES,
 };
 
 function mergeConfig(saved?: Partial<SiteDesignConfig> | null): SiteDesignConfig {
@@ -186,6 +200,14 @@ function mergeConfig(saved?: Partial<SiteDesignConfig> | null): SiteDesignConfig
         ? saved.customCategories
         : DEFAULT_SITE_CONFIG.customCategories,
     itemOverrides: { ...(saved.itemOverrides || {}) },
+    builderPages:
+      Array.isArray(saved.builderPages) && saved.builderPages.length > 0
+        ? saved.builderPages
+        : DEFAULT_SITE_CONFIG.builderPages,
+    savedTemplates:
+      Array.isArray(saved.savedTemplates) && saved.savedTemplates.length > 0
+        ? saved.savedTemplates
+        : STARTER_TEMPLATES,
   };
 }
 

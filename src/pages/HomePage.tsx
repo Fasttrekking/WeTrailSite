@@ -18,6 +18,7 @@ import type { InfoBoxItem, LiveAppEvent, SiteIndexItem } from '../types/site';
 import { APP_URL } from '../components/Layout';
 import { useSiteConfig } from '../context/SiteConfigContext';
 import { AnimatedHeading } from '../components/AnimatedHeading';
+import { BuilderRenderer } from '../components/BuilderRenderer';
 
 const siteIndex = rawIndex as SiteIndexItem[];
 
@@ -87,6 +88,9 @@ export const HomePage: React.FC = () => {
   const coaches = COACH_SLUGS.map((slug) =>
     siteIndex.find((i) => i.postType === 'page' && i.slug === slug && canViewItem(i))
   ).filter((x): x is SiteIndexItem => Boolean(x));
+
+  const customHomePage = config.builderPages?.find((p) => p.slug === '__home__');
+  const customHomeSections = customHomePage?.sections || [];
 
   const fallbackBg = publishedPosts[0]?.featuredImage || recentShishi[0]?.featuredImage || '';
 
@@ -214,6 +218,9 @@ export const HomePage: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* CUSTOM USER-BUILT SECTIONS ADDED TO HOMEPAGE VIA PAGE BUILDER */}
+      {customHomeSections.length > 0 ? <BuilderRenderer sections={customHomeSections} /> : null}
 
       {/* LIVE UPCOMING EVENTS SYNCED FROM WETRAILAPP */}
       {liveEvents.length > 0 ? (

@@ -5,9 +5,23 @@ interface Props {
   eventName: string;
   eventDate?: string;
   heading?: string;
+  buttonText?: string;
+  showNationalId?: boolean;
+  showCity?: boolean;
+  showShirtSize?: boolean;
+  showNotes?: boolean;
 }
 
-export const EventRegistrationForm: React.FC<Props> = ({ eventName, eventDate, heading }) => {
+export const EventRegistrationForm: React.FC<Props> = ({
+  eventName,
+  eventDate,
+  heading,
+  buttonText = 'שליחת פרטים',
+  showNationalId = true,
+  showCity = true,
+  showShirtSize = true,
+  showNotes = true,
+}) => {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
@@ -129,44 +143,54 @@ export const EventRegistrationForm: React.FC<Props> = ({ eventName, eventDate, h
             onChange={(e) => setEmail(e.target.value)}
           />
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
-          <input
+        {showNationalId || showCity || showShirtSize ? (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10 }}>
+            {showNationalId ? (
+              <input
+                className="wts-input"
+                dir="ltr"
+                placeholder="תעודת זהות"
+                value={nationalId}
+                onChange={(e) => setNationalId(e.target.value)}
+              />
+            ) : null}
+            {showCity ? (
+              <input
+                className="wts-input"
+                placeholder="עיר"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+              />
+            ) : null}
+            {showShirtSize ? (
+              <select
+                className="wts-input"
+                value={shirtSize}
+                onChange={(e) => setShirtSize(e.target.value)}
+              >
+                <option value="">מידת חולצה</option>
+                {['XS', 'S', 'M', 'L', 'XL', 'XXL'].map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+          </div>
+        ) : null}
+        {showNotes ? (
+          <textarea
             className="wts-input"
-            dir="ltr"
-            placeholder="תעודת זהות"
-            value={nationalId}
-            onChange={(e) => setNationalId(e.target.value)}
+            rows={3}
+            placeholder="הערות / שאלות לצוות המאמנים"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
           />
-          <input
-            className="wts-input"
-            placeholder="עיר"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-          />
-          <select
-            className="wts-input"
-            value={shirtSize}
-            onChange={(e) => setShirtSize(e.target.value)}
-          >
-            <option value="">מידת חולצה</option>
-            {['XS', 'S', 'M', 'L', 'XL', 'XXL'].map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </div>
-        <textarea
-          className="wts-input"
-          rows={3}
-          placeholder="הערות / שאלות לצוות המאמנים"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-        />
+        ) : null}
         {error ? <div style={{ color: '#b42318', fontWeight: 700, fontSize: 13 }}>{error}</div> : null}
         <button type="submit" className="wts-btn" disabled={submitting} style={{ padding: '13px 20px' }}>
           <Send size={16} />
-          {submitting ? 'שולח...' : 'שליחת פרטים'}
+          {submitting ? 'שולח...' : buttonText}
         </button>
       </form>
     </div>
